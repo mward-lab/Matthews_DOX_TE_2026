@@ -45,6 +45,7 @@ library(RColorBrewer)
 library(ggVennDiagram)
 library(ChIPseeker)
 library(readxl)
+library(gridExtra)
 ```
 
 
@@ -161,7 +162,50 @@ standardizeAnnoList <- function(annoList, categories, color_pal = NULL) {
 }
 
 
+calc_pca <- function(x) {
+  # Performs principal components analysis with prcomp
+  # x: a sample-by-gene numeric matrix
+  prcomp(x, scale. = TRUE, retx = TRUE)
+}
+pca_plot <- function(pca_obj, df,
+                     col_var = NULL,
+                     shape_var = NULL,
+                     text_var = NULL,
+                     title = "") {
+  
+  # variance explained
+  a <- prop_var_percent(pca_obj)
+  
+  ggplot(df, aes_string(x = "PC1", y = "PC2")) +
+    geom_point(aes_string(color = col_var, shape = shape_var), size = 5) +
+    ggrepel::geom_text_repel(aes_string(label = text_var),
+                             vjust = -.5,
+                             max.overlaps = 30) +
+    labs(
+      title = title,
+      x = paste0("PC1 (", round(a[1], 1), "%)"),
+      y = paste0("PC2 (", round(a[2], 1), "%)")
+    ) +
+    scale_color_manual(values = c(
+      "#8B006D", "#DF707E", "#F1B72B",
+      "#3386DD", "#707031", "#41B333"
+    ))
+}
 
+prop_var_percent <- function(pca_result){ 
+  # Ensure the input is a PCA result object
+  if (!inherits(pca_result, "prcomp")) {
+    stop("Input must be a result from prcomp()")
+  }
+  
+  # Get the standard deviations from the PCA result
+  sdev <- pca_result$sdev
+  
+  # Calculate the proportion of variance
+  proportion_variance <- (sdev^2) / sum(sdev^2)*100
+  
+  return(proportion_variance)
+}
 ```
   
 
@@ -288,13 +332,13 @@ ggplot(profile_long, aes(x = position,y = signal, group = Individual,
 
 ### Figure S4 
 
-Frip
-```{r SF4}
+IGV
+```{r SF4 IGV K27ac}
 
 ```
 
 
-### Current Fig 5
+### Figure S5
 peak counts
 ```{r SF5 peak counts}
 
@@ -319,9 +363,16 @@ ggplot(Peak_n_FRIP, aes(x=trt_time, y = Count))+
   coord_cartesian(ylim = c(0,3e5))
   
 
+# Peak_n_FRIP %>%
+# +     group_by(Histone_Mark, Treatment, Timepoint) %>%
+# +     summarise(
+# +         median_count = median(Count, na.rm = TRUE),
+# +         .groups = "drop"
+# +     )
+
 ```
 
-### Current Fig 6 
+### Figure S6 
 
 FRiP
 ```{r SF6 Frip}
@@ -338,7 +389,7 @@ ggplot(Peak_n_FRIP, aes(x=trt_time, y = FRiP))+
 
 ```
 
-### Current Fig 7
+### Figure S7
 
 ```{r}
 H3K27ac_merged <- read_delim("data/peaks/H3K27ac_FINAL_counts.txt",
@@ -466,7 +517,7 @@ plots_H3K27ac <- lapply(names(facs), function(f_label) {
 ```
 
 
-### Current Fig 8
+### Figure S8
 heatmap of log2cpm
 
 ```{r SF8 heatmap, fig.width=10, fig.height=10}
@@ -510,7 +561,7 @@ Heatmap(
 )
 ```
  
-### Current Fig 9
+### Figure S9
 
 volcano plots, venn, and proportions 
 
@@ -570,7 +621,7 @@ H3K27ac_toptable_list %>%
 
 ```
 
-### Current Fig 10
+### Figure S10
 
 ```{r SF10a}
 cormotif_H3K27ac <- readRDS("data/Cormotif_data/Cormotif_initial_H3K27ac.RDS")
@@ -599,23 +650,6 @@ cowplot::plot_grid(legend_only)
 
 ```
 
-proportion plot
-```{r}
-all_H3K27ac_regions <- peakAnnoList_H3K27ac$all_H3K27ac %>% as.data.frame() %>% dplyr::select(Peakid)
-
-all_H3K27ac_regions %>%  
-  mutate(group="H3K27ac") %>% 
-  left_join(., H3K27ac_lookup) %>% 
-   tidyr::replace_na(list(cluster = "NA")) %>% 
-  ggplot(., aes(y=group,fill=cluster))+
-  geom_bar()+
-  geom_text(aes( label = scales::percent(..prop..),
-                   x= ..prop.. ), stat= "count", vjust = -.5)+
-  ggtitle("H3K27ac proportions of ROIs")+
-  theme_classic()
-
-
-```
 
 ```{r}
 examp_H3K27ac_1 <-
@@ -667,7 +701,7 @@ plot_example_lcpm(examp_H3K27ac_3,"Set 3")
 ```
 
 
-### Current Fig 11  
+### Figure S11  
 
 
 
@@ -728,7 +762,7 @@ ggplot(H3K27ac_cre_counts, aes(x = cluster, y = percent, fill = cCRE_class)) +
  
 ```
 
-### Current Fig 12
+### Figure S12
 
 ```{r SF12, fig.width=7,fig.height=8}
 ### make the summary of fragments for all histones
@@ -766,7 +800,7 @@ other_frag_summary_file %>%
 
 ```
  
-### Current Fig 13  
+### Figure S13  
 
 ```{r SF13,fig.width=10,fig.height=10}
 annotated_combo_df %>% 
@@ -791,9 +825,17 @@ geom_violin(bw = 5) +
 
 
 ```
-### Current Fig 14 
+### Figure S14
+
+```{r SF14 IGV plots}
+
+```
+
+
+
+### Figure S15 
  
-```{r SF14 K9me3}
+```{r SF15 K9me3}
 profile_H3K9me3 <- read.delim(
     "C:/Users/renee/Other_projects_data/DXR_data/Promoter_enrichment/H3K9me3_TSS_ZFP_enrichment/H3K9me3_ZFP_5kb_profile_values.tsv",
   header = FALSE,
@@ -847,7 +889,7 @@ ggplot(profile_long_H3K9me3, aes(x = position,y = signal, group = Individual,
 ```
  
  
-```{r SF14 K27me3}
+```{r SF15 K27me3}
 profile_H3K27me3 <- read.delim(
   "c:/Users/renee/Other_projects_data/DXR_data/H3K27me3_RNA_organogensis_promotor_5kb/H3K27me3_organogenesis_TSS_profile_values.tsv",
    header = FALSE,
@@ -904,7 +946,7 @@ ggplot(
 ```
  
  
-```{r SF14 K36me3}
+```{r SF15 K36me3}
 profile_H3K36me3_gb <- read.delim(
   "C:/Users/renee/Other_projects_data/DXR_data/H3K36me3_heart_genebody_profile_values.tsv",
   header = FALSE,
@@ -957,9 +999,9 @@ ggplot(profile_long_H3K36me3_gb,aes(x = plot_position,y = signal, group = Indivi
 ```
  
 
-### Current Fig 15  
+### Figure S16  
 
-```{r SF15,fig.width=6,fig.height=10}
+```{r SF16,fig.width=6,fig.height=10}
 Peak_n_FRIP_other <- H3K27me3_peaks %>% 
   bind_rows(H3K9me3_peaks) %>% 
   bind_rows(H3K36me3_peaks) %>% 
@@ -986,9 +1028,9 @@ ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = Count))+
   
 ```
 
-### Current Fig 16
+### Figure S17
 
-```{r SF16,fig.width=6,fig.height=10}
+```{r SF17,fig.width=6,fig.height=10}
 ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = FRiP))+
   geom_boxplot(aes(fill=Treatment, alpha=.8))+
   geom_point(aes(color=Individual, size=4))+
@@ -1001,5 +1043,499 @@ ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = FRiP))+
   scale_fill_brewer(palette="Set2")+
   coord_cartesian(ylim=c(0,1))
 
+```
+
+### Figure S18  
+
+```{r SF18A H3K27me3 var}
+
+H3K27me3_merged <- read_delim("data/peaks/H3K27me3_FINAL_counts.txt",
+    delim = "\t", escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list <- sampleinfo %>% 
+  mutate(stem= "_nobl.bam") %>% 
+  mutate(prefix=paste0("/scratch/10819/styu/MW_multiQC/peaks/",Histone_Mark,"/",Treatment,"/",Timepoint,"/")) %>%
+  mutate(oldname=paste0(prefix,`Library ID`,"/",`Library ID`,stem)) %>% 
+  mutate(newname=paste0(Individual,"_",Treatment,"_",Timepoint)) %>% 
+  dplyr::select(oldname,newname)
+rename_vec <- setNames(rename_list$newname, rename_list$oldname)
+names(H3K27me3_merged)[names(H3K27me3_merged) %in% names(rename_vec)] <- rename_vec[names(H3K27me3_merged)[names(H3K27me3_merged) %in% names(rename_vec)]]
+
+
+H3K27me3_merged_raw <- H3K27me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  as.matrix()
+H3K27me3_merged_lcpm <- H3K27me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  cpm(., log = TRUE)
+
+H3K27me3_merged_raw <- H3K27me3_merged_raw[rowMeans(H3K27me3_merged_lcpm)>0,]
+H3K27me3_merged_raw <- H3K27me3_merged_raw[!grepl("chrY",rownames(H3K27me3_merged_raw)),]
+H3K27me3_merged_raw <- H3K27me3_merged_raw[!grepl("chrX",rownames(H3K27me3_merged_raw)),]
+
+H3K27me3_annomat <- data.frame(timeset=colnames(H3K27me3_merged_raw)) %>%
+  mutate(sample=timeset) %>%
+  separate(timeset, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(ind = gsub("Ind", "", ind)) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>%
+  mutate(group = txtime)
+H3K27me3_annomat$group <- H3K27me3_annomat$group %>%
+  gsub("DOX_24T", "1", .) %>%
+  gsub("DOX_24R", "2", .) %>%
+  gsub("DOX_144R", "3", .) %>%
+  gsub("VEH_24T", "4", .) %>%
+  gsub("VEH_24R", "5", .) %>%
+  gsub("VEH_144R", "6", .)
+
+dge_H3K27me3 <- edgeR::DGEList(counts = H3K27me3_merged_raw, group = H3K27me3_annomat$group, genes = row.names(H3K27me3_merged_raw))
+
+lcpm_dge_H3K27me3 <- cpm(dge_H3K27me3, log = TRUE)
+
+```
+
+```{r SF18B H3K36me3 var}
+
+H3K36me3_merged <- read_delim("data/peaks/H3K36me3_FINAL_counts.txt",
+    delim = "\t", escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list <- sampleinfo %>% 
+  mutate(stem= "_nobl.bam") %>% 
+  mutate(prefix=paste0("/scratch/10819/styu/MW_multiQC/peaks/",Histone_Mark,"/",Treatment,"/",Timepoint,"/")) %>%
+  mutate(oldname=paste0(prefix,`Library ID`,"/",`Library ID`,stem)) %>% 
+  mutate(newname=paste0(Individual,"_",Treatment,"_",Timepoint)) %>% 
+  dplyr::select(oldname,newname)
+rename_vec <- setNames(rename_list$newname, rename_list$oldname)
+names(H3K36me3_merged)[names(H3K36me3_merged) %in% names(rename_vec)] <- rename_vec[names(H3K36me3_merged)[names(H3K36me3_merged) %in% names(rename_vec)]]
+
+H3K36me3_merged <- H3K36me3_merged %>% 
+  dplyr::select(!Ind1_VEH_144R)
+
+
+H3K36me3_merged_raw <- H3K36me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  as.matrix()
+H3K36me3_merged_lcpm <- H3K36me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  cpm(., log = TRUE)
+
+H3K36me3_merged_raw <- H3K36me3_merged_raw[rowMeans(H3K36me3_merged_lcpm)>0,]
+H3K36me3_merged_raw <- H3K36me3_merged_raw[!grepl("chrY",rownames(H3K36me3_merged_raw)),]
+H3K36me3_merged_raw <- H3K36me3_merged_raw[!grepl("chrX",rownames(H3K36me3_merged_raw)),]
+
+H3K36me3_annomat <- data.frame(timeset=colnames(H3K36me3_merged_raw)) %>%
+  mutate(sample=timeset) %>%
+  separate(timeset, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(ind = gsub("Ind", "", ind)) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>%
+  mutate(group = txtime)
+H3K36me3_annomat$group <- H3K36me3_annomat$group %>%
+  gsub("DOX_24T", "1", .) %>%
+  gsub("DOX_24R", "2", .) %>%
+  gsub("DOX_144R", "3", .) %>%
+  gsub("VEH_24T", "4", .) %>%
+  gsub("VEH_24R", "5", .) %>%
+  gsub("VEH_144R", "6", .)
+
+dge_H3K36me3 <- edgeR::DGEList(counts = H3K36me3_merged_raw, group = H3K36me3_annomat$group, genes = row.names(H3K36me3_merged_raw))
+
+lcpm_dge_H3K36me3 <- cpm(dge_H3K36me3, log = TRUE)
+
+```
+
+
+
+```{r SF18 C H3K9me3 var}
+
+H3K9me3_merged <- read_delim("data/peaks/H3K9me3_FINAL_counts.txt",
+    delim = "\t", escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list <- sampleinfo %>% 
+  mutate(stem= "_nobl.bam") %>% 
+  mutate(prefix=paste0("/scratch/10819/styu/MW_multiQC/peaks/",Histone_Mark,"/",Treatment,"/",Timepoint,"/")) %>%
+  mutate(oldname=paste0(prefix,`Library ID`,"/",`Library ID`,stem)) %>% 
+  mutate(newname=paste0(Individual,"_",Treatment,"_",Timepoint)) %>% 
+  dplyr::select(oldname,newname)
+rename_vec <- setNames(rename_list$newname, rename_list$oldname)
+names(H3K9me3_merged)[names(H3K9me3_merged) %in% names(rename_vec)] <- rename_vec[names(H3K9me3_merged)[names(H3K9me3_merged) %in% names(rename_vec)]]
+
+H3K9me3_merged<- H3K9me3_merged %>%
+  dplyr::select(!Ind1_VEH_24T) %>% 
+  dplyr::select(!Ind3_DOX_24T) %>%
+  dplyr::select(!Ind5_DOX_144R)
+
+H3K9me3_merged_raw <- H3K9me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  as.matrix()
+H3K9me3_merged_lcpm <- H3K9me3_merged %>%
+  dplyr::select(Geneid,contains("Ind")) %>%
+  column_to_rownames("Geneid") %>%
+  cpm(., log = TRUE)
+
+H3K9me3_merged_raw <- H3K9me3_merged_raw[rowMeans(H3K9me3_merged_lcpm)>0,]
+H3K9me3_merged_raw <- H3K9me3_merged_raw[!grepl("chrY",rownames(H3K9me3_merged_raw)),]
+H3K9me3_merged_raw <- H3K9me3_merged_raw[!grepl("chrX",rownames(H3K9me3_merged_raw)),]
+
+H3K9me3_annomat <- data.frame(timeset=colnames(H3K9me3_merged_raw)) %>%
+  mutate(sample=timeset) %>%
+  separate(timeset, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(ind = gsub("Ind", "", ind)) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>%
+  mutate(group = txtime)
+H3K9me3_annomat$group <- H3K9me3_annomat$group %>%
+  gsub("DOX_24T", "1", .) %>%
+  gsub("DOX_24R", "2", .) %>%
+  gsub("DOX_144R", "3", .) %>%
+  gsub("VEH_24T", "4", .) %>%
+  gsub("VEH_24R", "5", .) %>%
+  gsub("VEH_144R", "6", .)
+
+dge_H3K9me3 <- edgeR::DGEList(counts = H3K9me3_merged_raw, group = H3K9me3_annomat$group, genes = row.names(H3K9me3_merged_raw))
+
+lcpm_dge_H3K9me3 <- cpm(dge_H3K9me3, log = TRUE)
+```
+
+```{r FigS18A H3K27me3 PCA}
+
+pca_H3K27me3 <- calc_pca(t(H3K27me3_merged_lcpm))
+
+pca_H3K27me3_df <- data.frame(pca_H3K27me3$x , H3K27me3_annomat)
+pca_plot(
+  pca_H3K27me3,
+  pca_H3K27me3_df,
+  col_var = "time",
+  shape_var = "tx",
+  text_var = "ind",   # <-- string, not vector
+  title = "H3K27me3 filtered lcpm PCA"
+)+
+  theme_bw()
+
+```
+
+```{r FigS18B H3K36me3 PCA}
+
+pca_H3K36me3 <- calc_pca(t(H3K36me3_merged_lcpm))
+
+pca_H3K36me3_df <- data.frame(pca_H3K36me3$x , H3K36me3_annomat)
+pca_plot(
+  pca_H3K36me3,
+  pca_H3K36me3_df,
+  col_var = "time",
+  shape_var = "tx",
+  text_var = "ind",   # <-- string, not vector
+  title = "H3K36me3 filtered lcpm PCA"
+)+
+  theme_bw()
+
+```
+
+```{r FigS18C H3K9me3 PCA}
+
+pca_H3K9me3 <- calc_pca(t(H3K9me3_merged_lcpm))
+
+pca_H3K9me3_df <- data.frame(pca_H3K9me3$x , H3K9me3_annomat)
+pca_plot(
+  pca_H3K9me3,
+  pca_H3K9me3_df,
+  col_var = "time",
+  shape_var = "tx",
+  text_var = "ind",   # <-- string, not vector
+  title = "H3K9me3 filtered lcpm PCA"
+)+
+  theme_bw()
+
+```
+
+
+### Current Fig 19
+
+```{r SF19 H3K27me3 var}
+
+
+H3K27me3_pr_anno <- pca_H3K9me3$x %>% 
+  as.data.frame() %>% 
+  rownames_to_column("sample") %>% 
+  separate(sample, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>% 
+  mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
+  mutate(sex=factor(sex, levels=c("F","M")))
+
+
+facs <- c("ind", "tx", "time", "sex")
+names(facs) <- c("Individual", "Treatment", "Time","Sex")
+
+plots_H3K27me3 <- lapply(names(facs), function(f_label) {
+  f <- facs[f_label]
+  f_v_pc1 <- plot_versus_pc(H3K27me3_pr_anno, 1, f)
+  f_v_pc2 <- plot_versus_pc(H3K27me3_pr_anno, 2, f)
+  # f_v_pc3 <- plot_versus_pc(H3K27me3_pr_anno, 3, f)
+  # f_v_pc4 <- plot_versus_pc(H3K27me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label," H3K27me3"))
+})
+```
+
+
+```{r SF19 H3K36me3 var}
+
+
+H3K36me3_pr_anno <- pca_H3K9me3$x %>% 
+  as.data.frame() %>% 
+  rownames_to_column("sample") %>% 
+  separate(sample, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>% 
+  mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
+  mutate(sex=factor(sex, levels=c("F","M")))
+
+
+facs <- c("ind", "tx", "time", "sex")
+names(facs) <- c("Individual", "Treatment", "Time","Sex")
+
+plots_H3K36me3 <- lapply(names(facs), function(f_label) {
+  f <- facs[f_label]
+  f_v_pc1 <- plot_versus_pc(H3K36me3_pr_anno, 1, f)
+  f_v_pc2 <- plot_versus_pc(H3K36me3_pr_anno, 2, f)
+  # f_v_pc3 <- plot_versus_pc(H3K36me3_pr_anno, 3, f)
+  # f_v_pc4 <- plot_versus_pc(H3K36me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label," H3K36me3"))
+})
+```
+
+```{r SF19 H3K9me3 var}
+
+
+H3K9me3_pr_anno <- pca_H3K9me3$x %>% 
+  as.data.frame() %>% 
+  rownames_to_column("sample") %>% 
+  separate(sample, into = c("ind","tx","time")) %>%
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"))) %>%
+  mutate(txtime = paste0(tx, "_", time)) %>% 
+  mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
+  mutate(sex=factor(sex, levels=c("F","M")))
+
+
+facs <- c("ind", "tx", "time", "sex")
+names(facs) <- c("Individual", "Treatment", "Time","Sex")
+
+plots_H3K9me3 <- lapply(names(facs), function(f_label) {
+  f <- facs[f_label]
+  f_v_pc1 <- plot_versus_pc(H3K9me3_pr_anno, 1, f)
+  f_v_pc2 <- plot_versus_pc(H3K9me3_pr_anno, 2, f)
+  # f_v_pc3 <- plot_versus_pc(H3K9me3_pr_anno, 3, f)
+  # f_v_pc4 <- plot_versus_pc(H3K9me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label," H3K9me3"))
+})
+```
+### Current Fig 20
+
+```{r SF20A}
+H3K27me3_toplist <- readRDS("data/DER_data/H3K27me3_toplist.RDS")
+H3K36me3_toplist <- readRDS("data/DER_data/H3K36me3_toplist_nooutlier.RDS")
+H3K9me3_toplist <- readRDS("data/DER_data/H3K9me3_toplist_nooutlier.RDS")
+
+H3K27me3_toptable_list <- bind_rows(H3K27me3_toplist, .id = "group")
+H3K36me3_toptable_list <- bind_rows(H3K36me3_toplist, .id = "group")
+H3K9me3_toptable_list <- bind_rows(H3K9me3_toplist, .id = "group")
+
+prop_27m3 <- H3K27me3_toptable_list %>% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %>% 
+  mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
+  mutate(
+    sig_val = factor(sig_val, levels = c("not_sig", "sig")),
+    group = factor(group, levels = c("H3K27me3_24T","H3K27me3_24R","H3K27me3_144R"))) %>%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = "fill") +
+  theme_bw() +
+  ggtitle("H3K27me3") +
+  ylab("Proportion") +
+  scale_y_continuous(labels = scales::percent)
+
+prop_36m3 <- H3K36me3_toptable_list %>% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %>% 
+  mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
+  mutate(
+    sig_val = factor(sig_val, levels = c("not_sig", "sig")),
+    group = factor(group, levels = c("H3K36me3_24T","H3K36me3_24R","H3K36me3_144R"))) %>%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = "fill") +
+  theme_bw() +
+  ggtitle("H3K36me3") +
+  ylab("Proportion") +
+  scale_y_continuous(labels = scales::percent)
+
+prop_9m3 <- H3K9me3_toptable_list %>% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %>% 
+  mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
+  mutate(
+    sig_val = factor(sig_val, levels = c("not_sig", "sig")),
+    group = factor(group, levels = c("H3K9me3_24T","H3K9me3_24R","H3K9me3_144R"))) %>%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = "fill") +
+  theme_bw() +
+  ggtitle("H3K9me3") +
+  ylab("Proportion") +
+  scale_y_continuous(labels = scales::percent)
+
+
+cowplot::plot_grid(prop_27m3, prop_36m3, prop_9m3, rel_widths =c(1,1,1))
+```
+
+
+```{r SF20B}
+H3K27me3_0R <- volcanosig(H3K27me3_toplist$H3K27me3_24T, 0.05)+ ggtitle("H3K27me3\ntx+0")
+H3K27me3_24R <- volcanosig(H3K27me3_toplist$H3K27me3_24R, 0.05)+ ggtitle("H3K27me3\ntx+24")+ylab("")
+H3K27me3_144R <- volcanosig(H3K27me3_toplist$H3K27me3_144R, 0.05)+ ggtitle("H3K27me3\ntx+144")+ylab("")
+cowplot::plot_grid(H3K27me3_0R, H3K27me3_24R, H3K27me3_144R, rel_widths =c(1,1,1))
+```
+
+
+```{r SF20C}
+H3K36me3_0R <- volcanosig(H3K36me3_toplist$H3K36me3_24T, 0.05)+ ggtitle("H3K36me3\ntx+0")
+H3K36me3_24R <- volcanosig(H3K36me3_toplist$H3K36me3_24R, 0.05)+ ggtitle("H3K36me3\ntx+24")+ylab("")
+H3K36me3_144R <- volcanosig(H3K36me3_toplist$H3K36me3_144R, 0.05)+ ggtitle("H3K36me3\ntx+144")+ylab("")
+cowplot::plot_grid(H3K36me3_0R, H3K36me3_24R, H3K36me3_144R, rel_widths =c(1,1,1))
+```
+
+
+```{r SF20D}
+H3K9me3_0R <- volcanosig(H3K9me3_toplist$H3K9me3_24T, 0.05)+ ggtitle("H3K9me3\ntx+0")
+H3K9me3_24R <- volcanosig(H3K9me3_toplist$H3K9me3_24R, 0.05)+ ggtitle("H3K9me3\ntx+24")+ylab("")
+H3K9me3_144R <- volcanosig(H3K9me3_toplist$H3K9me3_144R, 0.05)+ ggtitle("H3K9me3\ntx+144")+ylab("")
+cowplot::plot_grid(H3K9me3_0R, H3K9me3_24R, H3K9me3_144R, rel_widths =c(1,1,1))
+
+```
+
+### Current Fig 21  
+
+```{r SF21A}
+aic_bic_table_TACC <-read_delim("C:/Users/renee/Other_projects_data/DXR_data/TACC_models/model_selection_summary.tsv", 
+    delim = "\t", escape_double = FALSE, 
+    trim_ws = TRUE)
+
+aic_bic_table_TACC %>% 
+   pivot_longer(cols=c(AIC,BIC), names_to = "test_type",values_to = "calculation") %>% 
+  ggplot(.,aes(x=States,y=calculation))+
+  geom_point(size=4)+
+  geom_line()+
+  facet_wrap(~test_type)+
+  theme_bw()
+
+```
+
+```{r SF21B}
+
+full_states_data_long <- readRDS("data/RDS_files/full_states_data_long.RDS")
+States_anno <- data.frame("State"=c(paste0("E",1:16)),
+"Name"=c("Heterochromatin_1",
+"Quiescent_Low_Coverage",
+"Repressed_Heterochromatin",
+"Repressed_ZFP_genes",
+"Strong_Polycomb_Repressed",
+ "Bivalent_Enhancer",
+"Heterochromatin_2",
+"Polycomb_Repressed",
+ "Weak_Genic_Enhancer",
+ "Bivalent_Poised_TSS",
+ "Active_Enhancer",
+  "Strong_Genic_Enhancer",
+ "Active_TSS",
+ "Very_Weak_Transcription",
+ "Genic_Strong_Transcription",
+ "Genic_Weak_Transcription"), "recode"=c("N","P","M","L","J","I","O","K","G","H","E","F","A","D","B","C")) %>% 
+  mutate(recode=factor(recode,levels=c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P")))
+
+# SOIs <- c("E4","E10","E11","E12","E13")
+
+
+Identity_label_order <- c("Genome %", "CpGIsland","RefSeqGene","RefSeqTSS2kb","RefSeqTSS","RefSeqExon","RefSeqTES",   
+      "KZFP","PLS","pELS","dELS", "repeatmasker_clean")
+
+geom_df_reorderd <-
+full_states_data_long %>% 
+  mutate(Identity_label = case_when(
+      str_detect(Identity, "\\.hg38\\.bed\\.gz$") ~ str_remove(Identity, "\\.hg38\\.bed\\.gz$"),
+      str_detect(Identity, "\\.bed$") ~ str_remove(Identity, "\\.bed$"),
+      str_detect(Identity,"^SCREEN_hg38_")~ str_remove(Identity,"^SCREEN_hg38_"),
+       str_detect(Identity,"_rptmasker")~ str_remove(Identity,"_rptmasker"),
+      Identity =="all_H3K27ac_H3K27ac_ROI"~ "all_H3K27ac_regions",
+      TRUE ~ Identity   # keep everything else unchanged
+    ),
+    group = factor(group,
+                        levels = c("VEH_24T","VEH_24R","VEH_144R",
+                                   "DOX_24T","DOX_24R","DOX_144R"))) %>% 
+  dplyr::filter(Identity_label %in% Identity_label_order) %>% 
+  arrange(recode) %>%
+  mutate(
+    Name = factor(Name,
+                  levels = unique(Name[order(recode)])),
+    Identity_label=factor(Identity_label,levels=Identity_label_order)) %>% 
+   group_by(Identity, Identity_label, Name) %>% 
+  summarize(geom_FE = exp(mean(log(Fold_enrichment + 1e-6), na.rm = TRUE)),
+    .groups = "drop") %>% 
+  group_by(Identity) %>% 
+             mutate(
+    FE_min = min(geom_FE, na.rm = TRUE),
+    FE_max = max(geom_FE, na.rm = TRUE),
+    chromhmm_scaled = (geom_FE - FE_min) / (FE_max - FE_min)) 
+
+full_states_data_long %>% 
+  mutate(Identity_label = case_when(
+      str_detect(Identity, "\\.hg38\\.bed\\.gz$") ~ str_remove(Identity, "\\.hg38\\.bed\\.gz$"),
+      str_detect(Identity, "\\.bed$") ~ str_remove(Identity, "\\.bed$"),
+      str_detect(Identity,"^SCREEN_hg38_")~ str_remove(Identity,"^SCREEN_hg38_"),
+       str_detect(Identity,"_rptmasker")~ str_remove(Identity,"_rptmasker"),
+      Identity =="all_H3K27ac_H3K27ac_ROI"~ "all_H3K27ac_regions",
+      TRUE ~ Identity   # keep everything else unchanged
+    ),
+    group = factor(group,
+                        levels = c("VEH_24T","VEH_24R","VEH_144R",
+                                   "DOX_24T","DOX_24R","DOX_144R"))) %>% 
+  dplyr::filter(Identity_label %in% Identity_label_order) %>% 
+  arrange(recode) %>%
+  mutate(
+    Name = factor(Name,
+                  levels = unique(Name[order(recode)])),
+    Identity_label=factor(Identity_label,levels=Identity_label_order)) %>% 
+   group_by(Identity) %>%   # i.e. per annotation column
+  mutate(
+    FE_min = min(Fold_enrichment, na.rm = TRUE),
+    FE_max = max(Fold_enrichment, na.rm = TRUE),
+    chromhmm_scaled = (Fold_enrichment - FE_min) / (FE_max - FE_min)
+  ) %>%
+ 
+  ggplot(.,aes(x=Identity_label,y=Name, fill=chromhmm_scaled))+
+  geom_tile(color = "grey9",
+            lwd = .1,
+            linetype = 1)+
+     scale_fill_gradient(
+  low = "white",
+  high = "#08306B",
+  limits = c(0, 1),   # <- KEY
+  oob = scales::squish,
+   na.value = "white",   # <- this sets NAs to white
+  name = "transformed scale"
+)+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  facet_wrap(~group, nrow=2, ncol=3)+
+    scale_y_discrete(limits=rev)+
+  ggtitle("Genic region enrichment across states")+
+  coord_fixed()
 ```
 
