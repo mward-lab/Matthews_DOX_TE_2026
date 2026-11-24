@@ -521,15 +521,15 @@ project makes it easier to run your code on other machines.</p>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomreneeisnowhereDXRcontinuetree00121b90be919484e907a7b6c940c3facf84b77ctargetblank00121b9a">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomreneeisnowhereDXRcontinuetree95d90bd4ca4f090993314da81a1ec08a89b481f2targetblank95d90bda">
 <span class="glyphicon glyphicon-ok text-success"
 aria-hidden="true"></span> <strong>Repository version:</strong>
-<a href="https://github.com/reneeisnowhere/DXR_continue/tree/00121b90be919484e907a7b6c940c3facf84b77c" target="_blank">00121b9</a>
+<a href="https://github.com/reneeisnowhere/DXR_continue/tree/95d90bd4ca4f090993314da81a1ec08a89b481f2" target="_blank">95d90bd</a>
 </a>
 </p>
 </div>
 <div
-id="strongRepositoryversionstrongahrefhttpsgithubcomreneeisnowhereDXRcontinuetree00121b90be919484e907a7b6c940c3facf84b77ctargetblank00121b9a"
+id="strongRepositoryversionstrongahrefhttpsgithubcomreneeisnowhereDXRcontinuetree95d90bd4ca4f090993314da81a1ec08a89b481f2targetblank95d90bda"
 class="panel-collapse collapse">
 <div class="panel-body">
 <p>
@@ -539,7 +539,7 @@ reproducibility.
 </p>
 <p>
 The results in this page were generated with repository version
-<a href="https://github.com/reneeisnowhere/DXR_continue/tree/00121b90be919484e907a7b6c940c3facf84b77c" target="_blank">00121b9</a>.
+<a href="https://github.com/reneeisnowhere/DXR_continue/tree/95d90bd4ca4f090993314da81a1ec08a89b481f2" target="_blank">95d90bd</a>.
 See the <em>Past versions</em> tab to see a history of the changes made
 to the R Markdown and HTML files.
 </p>
@@ -612,6 +612,7 @@ Unstaged changes:
     Modified:   analysis/H3K27ac_cisRE.Rmd
     Modified:   analysis/MER61E_build.Rmd
     Modified:   analysis/Main_fig2.Rmd
+    Modified:   analysis/chromHMM.Rmd
     Modified:   analysis/computeMatrixplots.Rmd
     Modified:   analysis/distance_exam.Rmd
     Modified:   analysis/repeatmasker_data.Rmd
@@ -660,6 +661,40 @@ Message
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/reneeisnowhere/DXR_continue/blob/95d90bd4ca4f090993314da81a1ec08a89b481f2/analysis/supp_fig1-14.Rmd" target="_blank">95d90bd</a>
+</td>
+<td>
+reneeisnowhere
+</td>
+<td>
+2026-11-24
+</td>
+<td>
+wflow_publish("analysis/supp_fig1-14.Rmd")
+</td>
+</tr>
+<tr>
+<td>
+html
+</td>
+<td>
+<a href="https://rawcdn.githack.com/reneeisnowhere/DXR_continue/384f9d546141e6f0b1e7086fe97de29f32e6fcf9/docs/supp_fig1-14.html" target="_blank">384f9d5</a>
+</td>
+<td>
+reneeisnowhere
+</td>
+<td>
+2026-11-24
+</td>
+<td>
+Build site.
+</td>
+</tr>
 <tr>
 <td>
 Rmd
@@ -746,7 +781,8 @@ library(edgeR)
 library(RColorBrewer)
 library(ggVennDiagram)
 library(ChIPseeker)
-library(readxl)</code></pre>
+library(readxl)
+library(gridExtra)</code></pre>
 <p>Data import:</p>
 <pre class="r"><code>sampleinfo &lt;- read_delim(&quot;data/sample_info.tsv&quot;, delim = &quot;\t&quot;)
 peak_ct &lt;- read_delim(&quot;data/peaks/peaks_cts_FINAL.txt&quot;, delim = &quot;\t&quot;)
@@ -1626,6 +1662,52 @@ standardizeAnnoList &lt;- function(annoList, categories, color_pal = NULL) {
     annoList = annoList,
     color_pal = color_pal
   ))
+}
+
+
+calc_pca &lt;- function(x) {
+  # Performs principal components analysis with prcomp
+  # x: a sample-by-gene numeric matrix
+  prcomp(x, scale. = TRUE, retx = TRUE)
+}
+pca_plot &lt;- function(pca_obj, df,
+                     col_var = NULL,
+                     shape_var = NULL,
+                     text_var = NULL,
+                     title = &quot;&quot;) {
+  
+  # variance explained
+  a &lt;- prop_var_percent(pca_obj)
+  
+  ggplot(df, aes_string(x = &quot;PC1&quot;, y = &quot;PC2&quot;)) +
+    geom_point(aes_string(color = col_var, shape = shape_var), size = 5) +
+    ggrepel::geom_text_repel(aes_string(label = text_var),
+                             vjust = -.5,
+                             max.overlaps = 30) +
+    labs(
+      title = title,
+      x = paste0(&quot;PC1 (&quot;, round(a[1], 1), &quot;%)&quot;),
+      y = paste0(&quot;PC2 (&quot;, round(a[2], 1), &quot;%)&quot;)
+    ) +
+    scale_color_manual(values = c(
+      &quot;#8B006D&quot;, &quot;#DF707E&quot;, &quot;#F1B72B&quot;,
+      &quot;#3386DD&quot;, &quot;#707031&quot;, &quot;#41B333&quot;
+    ))
+}
+
+prop_var_percent &lt;- function(pca_result){ 
+  # Ensure the input is a PCA result object
+  if (!inherits(pca_result, &quot;prcomp&quot;)) {
+    stop(&quot;Input must be a result from prcomp()&quot;)
+  }
+  
+  # Get the standard deviations from the PCA result
+  sdev &lt;- pca_result$sdev
+  
+  # Calculate the proportion of variance
+  proportion_variance &lt;- (sdev^2) / sum(sdev^2)*100
+  
+  return(proportion_variance)
 }</code></pre>
 <p>Basics of supplemental data in the context of H3K27ac data first.</p>
 <div id="figure-s1" class="section level3">
@@ -1853,10 +1935,10 @@ reneeisnowhere
 </div>
 <div id="figure-s4" class="section level3">
 <h3>Figure S4</h3>
-<p>Frip</p>
+<p>IGV</p>
 </div>
-<div id="current-fig-5" class="section level3">
-<h3>Current Fig 5</h3>
+<div id="figure-s5" class="section level3">
+<h3>Figure S5</h3>
 <p>peak counts</p>
 <pre class="r"><code>Peak_n_FRIP &lt;- H3K27ac_peaks %&gt;% 
   left_join(sampleinfo, by =c(&quot;Sample&quot;=&#39;Library ID&#39;)) %&gt;% 
@@ -1915,9 +1997,15 @@ reneeisnowhere
 </table>
 </div>
 </div>
+<pre class="r"><code># Peak_n_FRIP %&gt;%
+# +     group_by(Histone_Mark, Treatment, Timepoint) %&gt;%
+# +     summarise(
+# +         median_count = median(Count, na.rm = TRUE),
+# +         .groups = &quot;drop&quot;
+# +     )</code></pre>
 </div>
-<div id="current-fig-6" class="section level3">
-<h3>Current Fig 6</h3>
+<div id="figure-s6" class="section level3">
+<h3>Figure S6</h3>
 <p>FRiP</p>
 <pre class="r"><code>ggplot(Peak_n_FRIP, aes(x=trt_time, y = FRiP))+
   geom_boxplot(aes(fill=Treatment, alpha=.8))+
@@ -1968,8 +2056,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-7" class="section level3">
-<h3>Current Fig 7</h3>
+<div id="figure-s7" class="section level3">
+<h3>Figure S7</h3>
 <pre class="r"><code>H3K27ac_merged &lt;- read_delim(&quot;data/peaks/H3K27ac_FINAL_counts.txt&quot;,
     delim = &quot;\t&quot;, escape_double = FALSE,
     trim_ws = TRUE, skip = 1)
@@ -2236,8 +2324,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-8" class="section level3">
-<h3>Current Fig 8</h3>
+<div id="figure-s8" class="section level3">
+<h3>Figure S8</h3>
 <p>heatmap of log2cpm</p>
 <pre class="r"><code>H3K27ac_merged_cor &lt;- H3K27ac_merged_lcpm %&gt;% 
   cor()
@@ -2316,8 +2404,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-9" class="section level3">
-<h3>Current Fig 9</h3>
+<div id="figure-s9" class="section level3">
+<h3>Figure S9</h3>
 <p>volcano plots, venn, and proportions</p>
 <p>A:</p>
 <pre class="r"><code>H3K27ac_toptable_list &lt;- bind_rows(H3K27ac_toplist, .id = &quot;group&quot;)
@@ -2473,8 +2561,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-10" class="section level3">
-<h3>Current Fig 10</h3>
+<div id="figure-s10" class="section level3">
+<h3>Figure S10</h3>
 <pre class="r"><code>cormotif_H3K27ac &lt;- readRDS(&quot;data/Cormotif_data/Cormotif_initial_H3K27ac.RDS&quot;)
 
 plotIC(cormotif_H3K27ac)</code></pre>
@@ -2599,57 +2687,6 @@ Date
 <tr>
 <td>
 <a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/SF10a-3.png" target="_blank">3579306</a>
-</td>
-<td>
-reneeisnowhere
-</td>
-<td>
-2026-11-23
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-<p>proportion plot</p>
-<pre class="r"><code>all_H3K27ac_regions &lt;- peakAnnoList_H3K27ac$all_H3K27ac %&gt;% as.data.frame() %&gt;% dplyr::select(Peakid)
-
-all_H3K27ac_regions %&gt;%  
-  mutate(group=&quot;H3K27ac&quot;) %&gt;% 
-  left_join(., H3K27ac_lookup) %&gt;% 
-   tidyr::replace_na(list(cluster = &quot;NA&quot;)) %&gt;% 
-  ggplot(., aes(y=group,fill=cluster))+
-  geom_bar()+
-  geom_text(aes( label = scales::percent(..prop..),
-                   x= ..prop.. ), stat= &quot;count&quot;, vjust = -.5)+
-  ggtitle(&quot;H3K27ac proportions of ROIs&quot;)+
-  theme_classic()</code></pre>
-<p><img src="figure/supp_fig1-14.Rmd/unnamed-chunk-5-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
-<p>
-<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-unnamed-chunk-5-1">
-Past versions of unnamed-chunk-5-1.png
-</button>
-</p>
-<div id="fig-unnamed-chunk-5-1" class="collapse">
-<div class="table-responsive">
-<table class="table table-condensed table-hover">
-<thead>
-<tr>
-<th>
-Version
-</th>
-<th>
-Author
-</th>
-<th>
-Date
-</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/unnamed-chunk-5-1.png" target="_blank">3579306</a>
 </td>
 <td>
 reneeisnowhere
@@ -2812,8 +2849,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-11" class="section level3">
-<h3>Current Fig 11</h3>
+<div id="figure-s11" class="section level3">
+<h3>Figure S11</h3>
 <pre class="r"><code>categories &lt;- c(
   &quot;Distal Intergenic&quot;, &quot;Downstream (&lt;=300)&quot;, 
   &quot;Other Intron&quot;, &quot;1st Intron&quot;, 
@@ -2938,8 +2975,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-12" class="section level3">
-<h3>Current Fig 12</h3>
+<div id="figure-s12" class="section level3">
+<h3>Figure S12</h3>
 <pre class="r"><code>### make the summary of fragments for all histones
 other_frag_summary_file &lt;- fastq_fragments %&gt;% 
   mutate(file=str_remove(file, &quot;_R[12]\\.fastq\\.gz$&quot;)) %&gt;% 
@@ -3011,8 +3048,8 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-13" class="section level3">
-<h3>Current Fig 13</h3>
+<div id="figure-s13" class="section level3">
+<h3>Figure S13</h3>
 <pre class="r"><code>annotated_combo_df %&gt;% 
   mutate(Timepoint=factor(Timepoint, levels = c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;),labels = c(&quot;0R&quot;,&quot;24R&quot;,&quot;144R&quot;)),
          Treatment=factor(Treatment, levels = c(&quot;VEH&quot;,&quot;DOX&quot;))) %&gt;% 
@@ -3071,8 +3108,11 @@ reneeisnowhere
 </div>
 </div>
 </div>
-<div id="current-fig-14" class="section level3">
-<h3>Current Fig 14</h3>
+<div id="figure-s14" class="section level3">
+<h3>Figure S14</h3>
+</div>
+<div id="figure-s15" class="section level3">
+<h3>Figure S15</h3>
 <pre class="r"><code>profile_H3K9me3 &lt;- read.delim(
     &quot;C:/Users/renee/Other_projects_data/DXR_data/Promoter_enrichment/H3K9me3_TSS_ZFP_enrichment/H3K9me3_ZFP_5kb_profile_values.tsv&quot;,
   header = FALSE,
@@ -3122,44 +3162,7 @@ ggplot(profile_long_H3K9me3, aes(x = position,y = signal, group = Individual,
        color = &quot;Sample&quot;) +
   theme_classic() +
   scale_color_brewer(palette = &quot;Set2&quot;)</code></pre>
-<p><img src="figure/supp_fig1-14.Rmd/SF14%20K9me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
-<p>
-<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-no-spaces-SF14-K9me3-1">
-Past versions of "SF14 K9me3-1.png"
-</button>
-</p>
-<div id="fig-no-spaces-SF14-K9me3-1" class="collapse">
-<div class="table-responsive">
-<table class="table table-condensed table-hover">
-<thead>
-<tr>
-<th>
-Version
-</th>
-<th>
-Author
-</th>
-<th>
-Date
-</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/SF14 K9me3-1.png" target="_blank">3579306</a>
-</td>
-<td>
-reneeisnowhere
-</td>
-<td>
-2026-11-23
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
+<p><img src="figure/supp_fig1-14.Rmd/SF15%20K9me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <pre class="r"><code>profile_H3K27me3 &lt;- read.delim(
   &quot;c:/Users/renee/Other_projects_data/DXR_data/H3K27me3_RNA_organogensis_promotor_5kb/H3K27me3_organogenesis_TSS_profile_values.tsv&quot;,
    header = FALSE,
@@ -3212,44 +3215,7 @@ ggplot(
   theme_classic() +
   scale_color_brewer(palette = &quot;Set2&quot;)+
   coord_cartesian(xlim=c(-2500,2500))</code></pre>
-<p><img src="figure/supp_fig1-14.Rmd/SF14%20K27me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
-<p>
-<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-no-spaces-SF14-K27me3-1">
-Past versions of "SF14 K27me3-1.png"
-</button>
-</p>
-<div id="fig-no-spaces-SF14-K27me3-1" class="collapse">
-<div class="table-responsive">
-<table class="table table-condensed table-hover">
-<thead>
-<tr>
-<th>
-Version
-</th>
-<th>
-Author
-</th>
-<th>
-Date
-</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/SF14 K27me3-1.png" target="_blank">3579306</a>
-</td>
-<td>
-reneeisnowhere
-</td>
-<td>
-2026-11-23
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
+<p><img src="figure/supp_fig1-14.Rmd/SF15%20K27me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <pre class="r"><code>profile_H3K36me3_gb &lt;- read.delim(
   &quot;C:/Users/renee/Other_projects_data/DXR_data/H3K36me3_heart_genebody_profile_values.tsv&quot;,
   header = FALSE,
@@ -3299,47 +3265,10 @@ ggplot(profile_long_H3K36me3_gb,aes(x = plot_position,y = signal, group = Indivi
   ) +
   theme_classic() +
   scale_color_brewer(palette = &quot;Set2&quot;)</code></pre>
-<p><img src="figure/supp_fig1-14.Rmd/SF14%20K36me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
-<p>
-<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-no-spaces-SF14-K36me3-1">
-Past versions of "SF14 K36me3-1.png"
-</button>
-</p>
-<div id="fig-no-spaces-SF14-K36me3-1" class="collapse">
-<div class="table-responsive">
-<table class="table table-condensed table-hover">
-<thead>
-<tr>
-<th>
-Version
-</th>
-<th>
-Author
-</th>
-<th>
-Date
-</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/SF14 K36me3-1.png" target="_blank">3579306</a>
-</td>
-<td>
-reneeisnowhere
-</td>
-<td>
-2026-11-23
-</td>
-</tr>
-</tbody>
-</table>
+<p><img src="figure/supp_fig1-14.Rmd/SF15%20K36me3-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 </div>
-</div>
-</div>
-<div id="current-fig-15" class="section level3">
-<h3>Current Fig 15</h3>
+<div id="figure-s16" class="section level3">
+<h3>Figure S16</h3>
 <pre class="r"><code>Peak_n_FRIP_other &lt;- H3K27me3_peaks %&gt;% 
   bind_rows(H3K9me3_peaks) %&gt;% 
   bind_rows(H3K36me3_peaks) %&gt;% 
@@ -3363,58 +3292,6 @@ ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = Count))+
   scale_color_brewer(palette=&quot;Dark2&quot;)+
   scale_fill_brewer(palette=&quot;Set2&quot;)+
   coord_cartesian(ylim = c(0,3e5))</code></pre>
-<p><img src="figure/supp_fig1-14.Rmd/SF15-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
-<p>
-<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-SF15-1">
-Past versions of SF15-1.png
-</button>
-</p>
-<div id="fig-SF15-1" class="collapse">
-<div class="table-responsive">
-<table class="table table-condensed table-hover">
-<thead>
-<tr>
-<th>
-Version
-</th>
-<th>
-Author
-</th>
-<th>
-Date
-</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>
-<a href="https://github.com/reneeisnowhere/DXR_continue/blob/35793060418d699e61227f9554527ac8fbbfc8b7/docs/figure/supp_fig1-14.Rmd/SF15-1.png" target="_blank">3579306</a>
-</td>
-<td>
-reneeisnowhere
-</td>
-<td>
-2026-11-23
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-</div>
-<div id="current-fig-16" class="section level3">
-<h3>Current Fig 16</h3>
-<pre class="r"><code>ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = FRiP))+
-  geom_boxplot(aes(fill=Treatment, alpha=.8))+
-  geom_point(aes(color=Individual, size=4))+
-  labs(title=&quot;Fraction of Reads in Peaks other histones&quot;)+
-  ylab(&quot;Reads in Peaks/ Total Reads&quot;)+
-  xlab(&quot;Treatment and Time&quot;)+
-  theme_bw()+
-  facet_wrap(~Histone,nrow=3, ncol=1)+
-  scale_color_brewer(palette=&quot;Dark2&quot;)+
-  scale_fill_brewer(palette=&quot;Set2&quot;)+
-  coord_cartesian(ylim=c(0,1))</code></pre>
 <p><img src="figure/supp_fig1-14.Rmd/SF16-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-SF16-1">
@@ -3453,6 +3330,458 @@ reneeisnowhere
 </table>
 </div>
 </div>
+</div>
+<div id="figure-s17" class="section level3">
+<h3>Figure S17</h3>
+<pre class="r"><code>ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = FRiP))+
+  geom_boxplot(aes(fill=Treatment, alpha=.8))+
+  geom_point(aes(color=Individual, size=4))+
+  labs(title=&quot;Fraction of Reads in Peaks other histones&quot;)+
+  ylab(&quot;Reads in Peaks/ Total Reads&quot;)+
+  xlab(&quot;Treatment and Time&quot;)+
+  theme_bw()+
+  facet_wrap(~Histone,nrow=3, ncol=1)+
+  scale_color_brewer(palette=&quot;Dark2&quot;)+
+  scale_fill_brewer(palette=&quot;Set2&quot;)+
+  coord_cartesian(ylim=c(0,1))</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF17-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+</div>
+<div id="figure-s18" class="section level3">
+<h3>Figure S18</h3>
+<pre class="r"><code>H3K27me3_merged &lt;- read_delim(&quot;data/peaks/H3K27me3_FINAL_counts.txt&quot;,
+    delim = &quot;\t&quot;, escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list &lt;- sampleinfo %&gt;% 
+  mutate(stem= &quot;_nobl.bam&quot;) %&gt;% 
+  mutate(prefix=paste0(&quot;/scratch/10819/styu/MW_multiQC/peaks/&quot;,Histone_Mark,&quot;/&quot;,Treatment,&quot;/&quot;,Timepoint,&quot;/&quot;)) %&gt;%
+  mutate(oldname=paste0(prefix,`Library ID`,&quot;/&quot;,`Library ID`,stem)) %&gt;% 
+  mutate(newname=paste0(Individual,&quot;_&quot;,Treatment,&quot;_&quot;,Timepoint)) %&gt;% 
+  dplyr::select(oldname,newname)
+rename_vec &lt;- setNames(rename_list$newname, rename_list$oldname)
+names(H3K27me3_merged)[names(H3K27me3_merged) %in% names(rename_vec)] &lt;- rename_vec[names(H3K27me3_merged)[names(H3K27me3_merged) %in% names(rename_vec)]]
+
+
+H3K27me3_merged_raw &lt;- H3K27me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  as.matrix()
+H3K27me3_merged_lcpm &lt;- H3K27me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  cpm(., log = TRUE)
+
+H3K27me3_merged_raw &lt;- H3K27me3_merged_raw[rowMeans(H3K27me3_merged_lcpm)&gt;0,]
+H3K27me3_merged_raw &lt;- H3K27me3_merged_raw[!grepl(&quot;chrY&quot;,rownames(H3K27me3_merged_raw)),]
+H3K27me3_merged_raw &lt;- H3K27me3_merged_raw[!grepl(&quot;chrX&quot;,rownames(H3K27me3_merged_raw)),]
+
+H3K27me3_annomat &lt;- data.frame(timeset=colnames(H3K27me3_merged_raw)) %&gt;%
+  mutate(sample=timeset) %&gt;%
+  separate(timeset, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(ind = gsub(&quot;Ind&quot;, &quot;&quot;, ind)) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;%
+  mutate(group = txtime)
+H3K27me3_annomat$group &lt;- H3K27me3_annomat$group %&gt;%
+  gsub(&quot;DOX_24T&quot;, &quot;1&quot;, .) %&gt;%
+  gsub(&quot;DOX_24R&quot;, &quot;2&quot;, .) %&gt;%
+  gsub(&quot;DOX_144R&quot;, &quot;3&quot;, .) %&gt;%
+  gsub(&quot;VEH_24T&quot;, &quot;4&quot;, .) %&gt;%
+  gsub(&quot;VEH_24R&quot;, &quot;5&quot;, .) %&gt;%
+  gsub(&quot;VEH_144R&quot;, &quot;6&quot;, .)
+
+dge_H3K27me3 &lt;- edgeR::DGEList(counts = H3K27me3_merged_raw, group = H3K27me3_annomat$group, genes = row.names(H3K27me3_merged_raw))
+
+lcpm_dge_H3K27me3 &lt;- cpm(dge_H3K27me3, log = TRUE)</code></pre>
+<pre class="r"><code>H3K36me3_merged &lt;- read_delim(&quot;data/peaks/H3K36me3_FINAL_counts.txt&quot;,
+    delim = &quot;\t&quot;, escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list &lt;- sampleinfo %&gt;% 
+  mutate(stem= &quot;_nobl.bam&quot;) %&gt;% 
+  mutate(prefix=paste0(&quot;/scratch/10819/styu/MW_multiQC/peaks/&quot;,Histone_Mark,&quot;/&quot;,Treatment,&quot;/&quot;,Timepoint,&quot;/&quot;)) %&gt;%
+  mutate(oldname=paste0(prefix,`Library ID`,&quot;/&quot;,`Library ID`,stem)) %&gt;% 
+  mutate(newname=paste0(Individual,&quot;_&quot;,Treatment,&quot;_&quot;,Timepoint)) %&gt;% 
+  dplyr::select(oldname,newname)
+rename_vec &lt;- setNames(rename_list$newname, rename_list$oldname)
+names(H3K36me3_merged)[names(H3K36me3_merged) %in% names(rename_vec)] &lt;- rename_vec[names(H3K36me3_merged)[names(H3K36me3_merged) %in% names(rename_vec)]]
+
+H3K36me3_merged &lt;- H3K36me3_merged %&gt;% 
+  dplyr::select(!Ind1_VEH_144R)
+
+
+H3K36me3_merged_raw &lt;- H3K36me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  as.matrix()
+H3K36me3_merged_lcpm &lt;- H3K36me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  cpm(., log = TRUE)
+
+H3K36me3_merged_raw &lt;- H3K36me3_merged_raw[rowMeans(H3K36me3_merged_lcpm)&gt;0,]
+H3K36me3_merged_raw &lt;- H3K36me3_merged_raw[!grepl(&quot;chrY&quot;,rownames(H3K36me3_merged_raw)),]
+H3K36me3_merged_raw &lt;- H3K36me3_merged_raw[!grepl(&quot;chrX&quot;,rownames(H3K36me3_merged_raw)),]
+
+H3K36me3_annomat &lt;- data.frame(timeset=colnames(H3K36me3_merged_raw)) %&gt;%
+  mutate(sample=timeset) %&gt;%
+  separate(timeset, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(ind = gsub(&quot;Ind&quot;, &quot;&quot;, ind)) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;%
+  mutate(group = txtime)
+H3K36me3_annomat$group &lt;- H3K36me3_annomat$group %&gt;%
+  gsub(&quot;DOX_24T&quot;, &quot;1&quot;, .) %&gt;%
+  gsub(&quot;DOX_24R&quot;, &quot;2&quot;, .) %&gt;%
+  gsub(&quot;DOX_144R&quot;, &quot;3&quot;, .) %&gt;%
+  gsub(&quot;VEH_24T&quot;, &quot;4&quot;, .) %&gt;%
+  gsub(&quot;VEH_24R&quot;, &quot;5&quot;, .) %&gt;%
+  gsub(&quot;VEH_144R&quot;, &quot;6&quot;, .)
+
+dge_H3K36me3 &lt;- edgeR::DGEList(counts = H3K36me3_merged_raw, group = H3K36me3_annomat$group, genes = row.names(H3K36me3_merged_raw))
+
+lcpm_dge_H3K36me3 &lt;- cpm(dge_H3K36me3, log = TRUE)</code></pre>
+<pre class="r"><code>H3K9me3_merged &lt;- read_delim(&quot;data/peaks/H3K9me3_FINAL_counts.txt&quot;,
+    delim = &quot;\t&quot;, escape_double = FALSE,
+    trim_ws = TRUE, skip = 1)
+rename_list &lt;- sampleinfo %&gt;% 
+  mutate(stem= &quot;_nobl.bam&quot;) %&gt;% 
+  mutate(prefix=paste0(&quot;/scratch/10819/styu/MW_multiQC/peaks/&quot;,Histone_Mark,&quot;/&quot;,Treatment,&quot;/&quot;,Timepoint,&quot;/&quot;)) %&gt;%
+  mutate(oldname=paste0(prefix,`Library ID`,&quot;/&quot;,`Library ID`,stem)) %&gt;% 
+  mutate(newname=paste0(Individual,&quot;_&quot;,Treatment,&quot;_&quot;,Timepoint)) %&gt;% 
+  dplyr::select(oldname,newname)
+rename_vec &lt;- setNames(rename_list$newname, rename_list$oldname)
+names(H3K9me3_merged)[names(H3K9me3_merged) %in% names(rename_vec)] &lt;- rename_vec[names(H3K9me3_merged)[names(H3K9me3_merged) %in% names(rename_vec)]]
+
+H3K9me3_merged&lt;- H3K9me3_merged %&gt;%
+  dplyr::select(!Ind1_VEH_24T) %&gt;% 
+  dplyr::select(!Ind3_DOX_24T) %&gt;%
+  dplyr::select(!Ind5_DOX_144R)
+
+H3K9me3_merged_raw &lt;- H3K9me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  as.matrix()
+H3K9me3_merged_lcpm &lt;- H3K9me3_merged %&gt;%
+  dplyr::select(Geneid,contains(&quot;Ind&quot;)) %&gt;%
+  column_to_rownames(&quot;Geneid&quot;) %&gt;%
+  cpm(., log = TRUE)
+
+H3K9me3_merged_raw &lt;- H3K9me3_merged_raw[rowMeans(H3K9me3_merged_lcpm)&gt;0,]
+H3K9me3_merged_raw &lt;- H3K9me3_merged_raw[!grepl(&quot;chrY&quot;,rownames(H3K9me3_merged_raw)),]
+H3K9me3_merged_raw &lt;- H3K9me3_merged_raw[!grepl(&quot;chrX&quot;,rownames(H3K9me3_merged_raw)),]
+
+H3K9me3_annomat &lt;- data.frame(timeset=colnames(H3K9me3_merged_raw)) %&gt;%
+  mutate(sample=timeset) %&gt;%
+  separate(timeset, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(ind = gsub(&quot;Ind&quot;, &quot;&quot;, ind)) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;%
+  mutate(group = txtime)
+H3K9me3_annomat$group &lt;- H3K9me3_annomat$group %&gt;%
+  gsub(&quot;DOX_24T&quot;, &quot;1&quot;, .) %&gt;%
+  gsub(&quot;DOX_24R&quot;, &quot;2&quot;, .) %&gt;%
+  gsub(&quot;DOX_144R&quot;, &quot;3&quot;, .) %&gt;%
+  gsub(&quot;VEH_24T&quot;, &quot;4&quot;, .) %&gt;%
+  gsub(&quot;VEH_24R&quot;, &quot;5&quot;, .) %&gt;%
+  gsub(&quot;VEH_144R&quot;, &quot;6&quot;, .)
+
+dge_H3K9me3 &lt;- edgeR::DGEList(counts = H3K9me3_merged_raw, group = H3K9me3_annomat$group, genes = row.names(H3K9me3_merged_raw))
+
+lcpm_dge_H3K9me3 &lt;- cpm(dge_H3K9me3, log = TRUE)</code></pre>
+<pre class="r"><code>pca_H3K27me3 &lt;- calc_pca(t(H3K27me3_merged_lcpm))
+
+pca_H3K27me3_df &lt;- data.frame(pca_H3K27me3$x , H3K27me3_annomat)
+pca_plot(
+  pca_H3K27me3,
+  pca_H3K27me3_df,
+  col_var = &quot;time&quot;,
+  shape_var = &quot;tx&quot;,
+  text_var = &quot;ind&quot;,   # &lt;-- string, not vector
+  title = &quot;H3K27me3 filtered lcpm PCA&quot;
+)+
+  theme_bw()</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/FigS18A%20H3K27me3%20PCA-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>pca_H3K36me3 &lt;- calc_pca(t(H3K36me3_merged_lcpm))
+
+pca_H3K36me3_df &lt;- data.frame(pca_H3K36me3$x , H3K36me3_annomat)
+pca_plot(
+  pca_H3K36me3,
+  pca_H3K36me3_df,
+  col_var = &quot;time&quot;,
+  shape_var = &quot;tx&quot;,
+  text_var = &quot;ind&quot;,   # &lt;-- string, not vector
+  title = &quot;H3K36me3 filtered lcpm PCA&quot;
+)+
+  theme_bw()</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/FigS18B%20H3K36me3%20PCA-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>pca_H3K9me3 &lt;- calc_pca(t(H3K9me3_merged_lcpm))
+
+pca_H3K9me3_df &lt;- data.frame(pca_H3K9me3$x , H3K9me3_annomat)
+pca_plot(
+  pca_H3K9me3,
+  pca_H3K9me3_df,
+  col_var = &quot;time&quot;,
+  shape_var = &quot;tx&quot;,
+  text_var = &quot;ind&quot;,   # &lt;-- string, not vector
+  title = &quot;H3K9me3 filtered lcpm PCA&quot;
+)+
+  theme_bw()</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/FigS18C%20H3K9me3%20PCA-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+</div>
+<div id="current-fig-19" class="section level3">
+<h3>Current Fig 19</h3>
+<pre class="r"><code>H3K27me3_pr_anno &lt;- pca_H3K9me3$x %&gt;% 
+  as.data.frame() %&gt;% 
+  rownames_to_column(&quot;sample&quot;) %&gt;% 
+  separate(sample, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;% 
+  mutate(sex=if_else(ind %in% c(&quot;Ind1&quot;,&quot;Ind2&quot;),&quot;F&quot;,&quot;M&quot;))%&gt;% 
+  mutate(sex=factor(sex, levels=c(&quot;F&quot;,&quot;M&quot;)))
+
+
+facs &lt;- c(&quot;ind&quot;, &quot;tx&quot;, &quot;time&quot;, &quot;sex&quot;)
+names(facs) &lt;- c(&quot;Individual&quot;, &quot;Treatment&quot;, &quot;Time&quot;,&quot;Sex&quot;)
+
+plots_H3K27me3 &lt;- lapply(names(facs), function(f_label) {
+  f &lt;- facs[f_label]
+  f_v_pc1 &lt;- plot_versus_pc(H3K27me3_pr_anno, 1, f)
+  f_v_pc2 &lt;- plot_versus_pc(H3K27me3_pr_anno, 2, f)
+  # f_v_pc3 &lt;- plot_versus_pc(H3K27me3_pr_anno, 3, f)
+  # f_v_pc4 &lt;- plot_versus_pc(H3K27me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label,&quot; H3K27me3&quot;))
+})</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF19%20H3K27me3%20var-1.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K27me3%20var-2.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K27me3%20var-3.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K27me3%20var-4.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>H3K36me3_pr_anno &lt;- pca_H3K9me3$x %&gt;% 
+  as.data.frame() %&gt;% 
+  rownames_to_column(&quot;sample&quot;) %&gt;% 
+  separate(sample, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;% 
+  mutate(sex=if_else(ind %in% c(&quot;Ind1&quot;,&quot;Ind2&quot;),&quot;F&quot;,&quot;M&quot;))%&gt;% 
+  mutate(sex=factor(sex, levels=c(&quot;F&quot;,&quot;M&quot;)))
+
+
+facs &lt;- c(&quot;ind&quot;, &quot;tx&quot;, &quot;time&quot;, &quot;sex&quot;)
+names(facs) &lt;- c(&quot;Individual&quot;, &quot;Treatment&quot;, &quot;Time&quot;,&quot;Sex&quot;)
+
+plots_H3K36me3 &lt;- lapply(names(facs), function(f_label) {
+  f &lt;- facs[f_label]
+  f_v_pc1 &lt;- plot_versus_pc(H3K36me3_pr_anno, 1, f)
+  f_v_pc2 &lt;- plot_versus_pc(H3K36me3_pr_anno, 2, f)
+  # f_v_pc3 &lt;- plot_versus_pc(H3K36me3_pr_anno, 3, f)
+  # f_v_pc4 &lt;- plot_versus_pc(H3K36me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label,&quot; H3K36me3&quot;))
+})</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF19%20H3K36me3%20var-1.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K36me3%20var-2.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K36me3%20var-3.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K36me3%20var-4.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>H3K9me3_pr_anno &lt;- pca_H3K9me3$x %&gt;% 
+  as.data.frame() %&gt;% 
+  rownames_to_column(&quot;sample&quot;) %&gt;% 
+  separate(sample, into = c(&quot;ind&quot;,&quot;tx&quot;,&quot;time&quot;)) %&gt;%
+  mutate(tx=factor(tx, levels = c(&quot;VEH&quot;, &quot;DOX&quot;)),
+         time=factor(time, levels =c(&quot;24T&quot;,&quot;24R&quot;,&quot;144R&quot;))) %&gt;%
+  mutate(txtime = paste0(tx, &quot;_&quot;, time)) %&gt;% 
+  mutate(sex=if_else(ind %in% c(&quot;Ind1&quot;,&quot;Ind2&quot;),&quot;F&quot;,&quot;M&quot;))%&gt;% 
+  mutate(sex=factor(sex, levels=c(&quot;F&quot;,&quot;M&quot;)))
+
+
+facs &lt;- c(&quot;ind&quot;, &quot;tx&quot;, &quot;time&quot;, &quot;sex&quot;)
+names(facs) &lt;- c(&quot;Individual&quot;, &quot;Treatment&quot;, &quot;Time&quot;,&quot;Sex&quot;)
+
+plots_H3K9me3 &lt;- lapply(names(facs), function(f_label) {
+  f &lt;- facs[f_label]
+  f_v_pc1 &lt;- plot_versus_pc(H3K9me3_pr_anno, 1, f)
+  f_v_pc2 &lt;- plot_versus_pc(H3K9me3_pr_anno, 2, f)
+  # f_v_pc3 &lt;- plot_versus_pc(H3K9me3_pr_anno, 3, f)
+  # f_v_pc4 &lt;- plot_versus_pc(H3K9me3_pr_anno, 4, f)
+
+  grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label,&quot; H3K9me3&quot;))
+})</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF19%20H3K9me3%20var-1.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K9me3%20var-2.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K9me3%20var-3.png" alt="" width="672" style="display: block; margin: auto;" /><img src="figure/supp_fig1-14.Rmd/SF19%20H3K9me3%20var-4.png" alt="" width="672" style="display: block; margin: auto;" />
+### Current Fig 20</p>
+<pre class="r"><code>H3K27me3_toplist &lt;- readRDS(&quot;data/DER_data/H3K27me3_toplist.RDS&quot;)
+H3K36me3_toplist &lt;- readRDS(&quot;data/DER_data/H3K36me3_toplist_nooutlier.RDS&quot;)
+H3K9me3_toplist &lt;- readRDS(&quot;data/DER_data/H3K9me3_toplist_nooutlier.RDS&quot;)
+
+H3K27me3_toptable_list &lt;- bind_rows(H3K27me3_toplist, .id = &quot;group&quot;)
+H3K36me3_toptable_list &lt;- bind_rows(H3K36me3_toplist, .id = &quot;group&quot;)
+H3K9me3_toptable_list &lt;- bind_rows(H3K9me3_toplist, .id = &quot;group&quot;)
+
+prop_27m3 &lt;- H3K27me3_toptable_list %&gt;% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %&gt;% 
+  mutate(sig_val=if_else(adj.P.Val&lt;0.05,&quot;sig&quot;,&quot;not_sig&quot;)) %&gt;% 
+  mutate(
+    sig_val = factor(sig_val, levels = c(&quot;not_sig&quot;, &quot;sig&quot;)),
+    group = factor(group, levels = c(&quot;H3K27me3_24T&quot;,&quot;H3K27me3_24R&quot;,&quot;H3K27me3_144R&quot;))) %&gt;%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = &quot;fill&quot;) +
+  theme_bw() +
+  ggtitle(&quot;H3K27me3&quot;) +
+  ylab(&quot;Proportion&quot;) +
+  scale_y_continuous(labels = scales::percent)
+
+prop_36m3 &lt;- H3K36me3_toptable_list %&gt;% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %&gt;% 
+  mutate(sig_val=if_else(adj.P.Val&lt;0.05,&quot;sig&quot;,&quot;not_sig&quot;)) %&gt;% 
+  mutate(
+    sig_val = factor(sig_val, levels = c(&quot;not_sig&quot;, &quot;sig&quot;)),
+    group = factor(group, levels = c(&quot;H3K36me3_24T&quot;,&quot;H3K36me3_24R&quot;,&quot;H3K36me3_144R&quot;))) %&gt;%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = &quot;fill&quot;) +
+  theme_bw() +
+  ggtitle(&quot;H3K36me3&quot;) +
+  ylab(&quot;Proportion&quot;) +
+  scale_y_continuous(labels = scales::percent)
+
+prop_9m3 &lt;- H3K9me3_toptable_list %&gt;% 
+  dplyr::select(group,genes,logFC,adj.P.Val) %&gt;% 
+  mutate(sig_val=if_else(adj.P.Val&lt;0.05,&quot;sig&quot;,&quot;not_sig&quot;)) %&gt;% 
+  mutate(
+    sig_val = factor(sig_val, levels = c(&quot;not_sig&quot;, &quot;sig&quot;)),
+    group = factor(group, levels = c(&quot;H3K9me3_24T&quot;,&quot;H3K9me3_24R&quot;,&quot;H3K9me3_144R&quot;))) %&gt;%
+  ggplot(aes(x = group, fill = sig_val)) +
+  geom_bar(position = &quot;fill&quot;) +
+  theme_bw() +
+  ggtitle(&quot;H3K9me3&quot;) +
+  ylab(&quot;Proportion&quot;) +
+  scale_y_continuous(labels = scales::percent)
+
+
+cowplot::plot_grid(prop_27m3, prop_36m3, prop_9m3, rel_widths =c(1,1,1))</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF20A-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>H3K27me3_0R &lt;- volcanosig(H3K27me3_toplist$H3K27me3_24T, 0.05)+ ggtitle(&quot;H3K27me3\ntx+0&quot;)
+H3K27me3_24R &lt;- volcanosig(H3K27me3_toplist$H3K27me3_24R, 0.05)+ ggtitle(&quot;H3K27me3\ntx+24&quot;)+ylab(&quot;&quot;)
+H3K27me3_144R &lt;- volcanosig(H3K27me3_toplist$H3K27me3_144R, 0.05)+ ggtitle(&quot;H3K27me3\ntx+144&quot;)+ylab(&quot;&quot;)
+cowplot::plot_grid(H3K27me3_0R, H3K27me3_24R, H3K27me3_144R, rel_widths =c(1,1,1))</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF20B-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>H3K36me3_0R &lt;- volcanosig(H3K36me3_toplist$H3K36me3_24T, 0.05)+ ggtitle(&quot;H3K36me3\ntx+0&quot;)
+H3K36me3_24R &lt;- volcanosig(H3K36me3_toplist$H3K36me3_24R, 0.05)+ ggtitle(&quot;H3K36me3\ntx+24&quot;)+ylab(&quot;&quot;)
+H3K36me3_144R &lt;- volcanosig(H3K36me3_toplist$H3K36me3_144R, 0.05)+ ggtitle(&quot;H3K36me3\ntx+144&quot;)+ylab(&quot;&quot;)
+cowplot::plot_grid(H3K36me3_0R, H3K36me3_24R, H3K36me3_144R, rel_widths =c(1,1,1))</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF20C-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>H3K9me3_0R &lt;- volcanosig(H3K9me3_toplist$H3K9me3_24T, 0.05)+ ggtitle(&quot;H3K9me3\ntx+0&quot;)
+H3K9me3_24R &lt;- volcanosig(H3K9me3_toplist$H3K9me3_24R, 0.05)+ ggtitle(&quot;H3K9me3\ntx+24&quot;)+ylab(&quot;&quot;)
+H3K9me3_144R &lt;- volcanosig(H3K9me3_toplist$H3K9me3_144R, 0.05)+ ggtitle(&quot;H3K9me3\ntx+144&quot;)+ylab(&quot;&quot;)
+cowplot::plot_grid(H3K9me3_0R, H3K9me3_24R, H3K9me3_144R, rel_widths =c(1,1,1))</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF20D-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+</div>
+<div id="current-fig-21" class="section level3">
+<h3>Current Fig 21</h3>
+<pre class="r"><code>aic_bic_table_TACC &lt;-read_delim(&quot;C:/Users/renee/Other_projects_data/DXR_data/TACC_models/model_selection_summary.tsv&quot;, 
+    delim = &quot;\t&quot;, escape_double = FALSE, 
+    trim_ws = TRUE)
+
+aic_bic_table_TACC %&gt;% 
+   pivot_longer(cols=c(AIC,BIC), names_to = &quot;test_type&quot;,values_to = &quot;calculation&quot;) %&gt;% 
+  ggplot(.,aes(x=States,y=calculation))+
+  geom_point(size=4)+
+  geom_line()+
+  facet_wrap(~test_type)+
+  theme_bw()</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF21A-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>full_states_data_long &lt;- readRDS(&quot;data/RDS_files/full_states_data_long.RDS&quot;)
+States_anno &lt;- data.frame(&quot;State&quot;=c(paste0(&quot;E&quot;,1:16)),
+&quot;Name&quot;=c(&quot;Heterochromatin_1&quot;,
+&quot;Quiescent_Low_Coverage&quot;,
+&quot;Repressed_Heterochromatin&quot;,
+&quot;Repressed_ZFP_genes&quot;,
+&quot;Strong_Polycomb_Repressed&quot;,
+ &quot;Bivalent_Enhancer&quot;,
+&quot;Heterochromatin_2&quot;,
+&quot;Polycomb_Repressed&quot;,
+ &quot;Weak_Genic_Enhancer&quot;,
+ &quot;Bivalent_Poised_TSS&quot;,
+ &quot;Active_Enhancer&quot;,
+  &quot;Strong_Genic_Enhancer&quot;,
+ &quot;Active_TSS&quot;,
+ &quot;Very_Weak_Transcription&quot;,
+ &quot;Genic_Strong_Transcription&quot;,
+ &quot;Genic_Weak_Transcription&quot;), &quot;recode&quot;=c(&quot;N&quot;,&quot;P&quot;,&quot;M&quot;,&quot;L&quot;,&quot;J&quot;,&quot;I&quot;,&quot;O&quot;,&quot;K&quot;,&quot;G&quot;,&quot;H&quot;,&quot;E&quot;,&quot;F&quot;,&quot;A&quot;,&quot;D&quot;,&quot;B&quot;,&quot;C&quot;)) %&gt;% 
+  mutate(recode=factor(recode,levels=c(&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;,&quot;E&quot;,&quot;F&quot;,&quot;G&quot;,&quot;H&quot;,&quot;I&quot;,&quot;J&quot;,&quot;K&quot;,&quot;L&quot;,&quot;M&quot;,&quot;N&quot;,&quot;O&quot;,&quot;P&quot;)))
+
+# SOIs &lt;- c(&quot;E4&quot;,&quot;E10&quot;,&quot;E11&quot;,&quot;E12&quot;,&quot;E13&quot;)
+
+
+Identity_label_order &lt;- c(&quot;Genome %&quot;, &quot;CpGIsland&quot;,&quot;RefSeqGene&quot;,&quot;RefSeqTSS2kb&quot;,&quot;RefSeqTSS&quot;,&quot;RefSeqExon&quot;,&quot;RefSeqTES&quot;,   
+      &quot;KZFP&quot;,&quot;PLS&quot;,&quot;pELS&quot;,&quot;dELS&quot;, &quot;repeatmasker_clean&quot;)
+
+geom_df_reorderd &lt;-
+full_states_data_long %&gt;% 
+  mutate(Identity_label = case_when(
+      str_detect(Identity, &quot;\\.hg38\\.bed\\.gz$&quot;) ~ str_remove(Identity, &quot;\\.hg38\\.bed\\.gz$&quot;),
+      str_detect(Identity, &quot;\\.bed$&quot;) ~ str_remove(Identity, &quot;\\.bed$&quot;),
+      str_detect(Identity,&quot;^SCREEN_hg38_&quot;)~ str_remove(Identity,&quot;^SCREEN_hg38_&quot;),
+       str_detect(Identity,&quot;_rptmasker&quot;)~ str_remove(Identity,&quot;_rptmasker&quot;),
+      Identity ==&quot;all_H3K27ac_H3K27ac_ROI&quot;~ &quot;all_H3K27ac_regions&quot;,
+      TRUE ~ Identity   # keep everything else unchanged
+    ),
+    group = factor(group,
+                        levels = c(&quot;VEH_24T&quot;,&quot;VEH_24R&quot;,&quot;VEH_144R&quot;,
+                                   &quot;DOX_24T&quot;,&quot;DOX_24R&quot;,&quot;DOX_144R&quot;))) %&gt;% 
+  dplyr::filter(Identity_label %in% Identity_label_order) %&gt;% 
+  arrange(recode) %&gt;%
+  mutate(
+    Name = factor(Name,
+                  levels = unique(Name[order(recode)])),
+    Identity_label=factor(Identity_label,levels=Identity_label_order)) %&gt;% 
+   group_by(Identity, Identity_label, Name) %&gt;% 
+  summarize(geom_FE = exp(mean(log(Fold_enrichment + 1e-6), na.rm = TRUE)),
+    .groups = &quot;drop&quot;) %&gt;% 
+  group_by(Identity) %&gt;% 
+             mutate(
+    FE_min = min(geom_FE, na.rm = TRUE),
+    FE_max = max(geom_FE, na.rm = TRUE),
+    chromhmm_scaled = (geom_FE - FE_min) / (FE_max - FE_min)) 
+
+full_states_data_long %&gt;% 
+  mutate(Identity_label = case_when(
+      str_detect(Identity, &quot;\\.hg38\\.bed\\.gz$&quot;) ~ str_remove(Identity, &quot;\\.hg38\\.bed\\.gz$&quot;),
+      str_detect(Identity, &quot;\\.bed$&quot;) ~ str_remove(Identity, &quot;\\.bed$&quot;),
+      str_detect(Identity,&quot;^SCREEN_hg38_&quot;)~ str_remove(Identity,&quot;^SCREEN_hg38_&quot;),
+       str_detect(Identity,&quot;_rptmasker&quot;)~ str_remove(Identity,&quot;_rptmasker&quot;),
+      Identity ==&quot;all_H3K27ac_H3K27ac_ROI&quot;~ &quot;all_H3K27ac_regions&quot;,
+      TRUE ~ Identity   # keep everything else unchanged
+    ),
+    group = factor(group,
+                        levels = c(&quot;VEH_24T&quot;,&quot;VEH_24R&quot;,&quot;VEH_144R&quot;,
+                                   &quot;DOX_24T&quot;,&quot;DOX_24R&quot;,&quot;DOX_144R&quot;))) %&gt;% 
+  dplyr::filter(Identity_label %in% Identity_label_order) %&gt;% 
+  arrange(recode) %&gt;%
+  mutate(
+    Name = factor(Name,
+                  levels = unique(Name[order(recode)])),
+    Identity_label=factor(Identity_label,levels=Identity_label_order)) %&gt;% 
+   group_by(Identity) %&gt;%   # i.e. per annotation column
+  mutate(
+    FE_min = min(Fold_enrichment, na.rm = TRUE),
+    FE_max = max(Fold_enrichment, na.rm = TRUE),
+    chromhmm_scaled = (Fold_enrichment - FE_min) / (FE_max - FE_min)
+  ) %&gt;%
+ 
+  ggplot(.,aes(x=Identity_label,y=Name, fill=chromhmm_scaled))+
+  geom_tile(color = &quot;grey9&quot;,
+            lwd = .1,
+            linetype = 1)+
+     scale_fill_gradient(
+  low = &quot;white&quot;,
+  high = &quot;#08306B&quot;,
+  limits = c(0, 1),   # &lt;- KEY
+  oob = scales::squish,
+   na.value = &quot;white&quot;,   # &lt;- this sets NAs to white
+  name = &quot;transformed scale&quot;
+)+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  facet_wrap(~group, nrow=2, ncol=3)+
+    scale_y_discrete(limits=rev)+
+  ggtitle(&quot;Genic region enrichment across states&quot;)+
+  coord_fixed()</code></pre>
+<p><img src="figure/supp_fig1-14.Rmd/SF21B-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <br>
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
@@ -3484,17 +3813,18 @@ attached base packages:
 [8] methods   base     
 
 other attached packages:
- [1] readxl_1.5.0.1        ChIPseeker_1.42.1     ggVennDiagram_1.5.7  
- [4] RColorBrewer_1.1-3    edgeR_4.4.2           limma_3.62.2         
- [7] org.Hs.eg.db_3.20.0   AnnotationDbi_1.68.0  Biobase_2.66.0       
-[10] ggalluvial_0.12.6     circlize_0.4.18       ComplexHeatmap_2.22.0
-[13] DT_0.34.0             ggrepel_0.9.8         rtracklayer_1.66.0   
-[16] genomation_1.38.0     plyranges_1.26.0      GenomicRanges_1.58.0 
-[19] GenomeInfoDb_1.42.3   IRanges_2.40.1        S4Vectors_0.44.0     
-[22] BiocGenerics_0.52.0   lubridate_1.9.5       forcats_1.0.1        
-[25] stringr_1.6.0         dplyr_1.2.1           purrr_1.2.2          
-[28] readr_2.2.0           tidyr_1.3.2           tibble_3.3.1         
-[31] ggplot2_4.0.3         tidyverse_2.0.0       workflowr_1.7.2      
+ [1] gridExtra_2.3.1       readxl_1.5.0.1        ChIPseeker_1.42.1    
+ [4] ggVennDiagram_1.5.7   RColorBrewer_1.1-3    edgeR_4.4.2          
+ [7] limma_3.62.2          org.Hs.eg.db_3.20.0   AnnotationDbi_1.68.0 
+[10] Biobase_2.66.0        ggalluvial_0.12.6     circlize_0.4.18      
+[13] ComplexHeatmap_2.22.0 DT_0.34.0             ggrepel_0.9.8        
+[16] rtracklayer_1.66.0    genomation_1.38.0     plyranges_1.26.0     
+[19] GenomicRanges_1.58.0  GenomeInfoDb_1.42.3   IRanges_2.40.1       
+[22] S4Vectors_0.44.0      BiocGenerics_0.52.0   lubridate_1.9.5      
+[25] forcats_1.0.1         stringr_1.6.0         dplyr_1.2.1          
+[28] purrr_1.2.2           readr_2.2.0           tidyr_1.3.2          
+[31] tibble_3.3.1          ggplot2_4.0.3         tidyverse_2.0.0      
+[34] workflowr_1.7.2      
 
 loaded via a namespace (and not attached):
   [1] splines_4.4.2                          
@@ -3554,106 +3884,105 @@ loaded via a namespace (and not attached):
  [55] TxDb.Hsapiens.UCSC.hg19.knownGene_3.2.2
  [56] Rcpp_1.1.2                             
  [57] glue_1.8.1                             
- [58] gridExtra_2.3.1                        
- [59] SparseArray_1.6.2                      
- [60] xfun_0.61                              
- [61] qvalue_2.38.0                          
- [62] MatrixGenerics_1.18.1                  
- [63] withr_3.0.3                            
- [64] fastmap_1.2.0                          
- [65] boot_1.3-32                            
- [66] caTools_1.18.4                         
- [67] callr_3.8.0                            
- [68] digest_0.6.39                          
- [69] timechange_0.4.0                       
- [70] R6_2.6.1                               
- [71] gridGraphics_0.5-1                     
- [72] seqPattern_1.38.0                      
- [73] colorspace_2.1-3                       
- [74] Cairo_1.7-0                            
- [75] GO.db_3.20.0                           
- [76] gtools_3.9.5                           
- [77] dichromat_2.0-1                        
- [78] RSQLite_3.53.3                         
- [79] R.methodsS3_1.8.2                      
- [80] generics_0.1.4                         
- [81] data.table_1.18.6.1                    
- [82] httr_1.4.9                             
- [83] htmlwidgets_1.6.4                      
- [84] S4Arrays_1.6.0                         
- [85] whisker_0.4.1                          
- [86] pkgconfig_2.0.3                        
- [87] gtable_0.3.6                           
- [88] blob_1.3.0                             
- [89] S7_0.2.2                               
- [90] impute_1.80.0                          
- [91] XVector_0.46.0                         
- [92] htmltools_0.5.9                        
- [93] carData_3.0-6                          
- [94] fgsea_1.32.4                           
- [95] clue_0.3-68                            
- [96] scales_1.4.0                           
- [97] png_0.1-9                              
- [98] ggfun_0.2.2                            
- [99] knitr_1.52                             
-[100] rstudioapi_0.19.0                      
-[101] tzdb_0.5.0                             
-[102] reshape2_1.4.5                         
-[103] rjson_0.2.23                           
-[104] nlme_3.1-171                           
-[105] curl_8.0.0                             
-[106] cachem_1.1.0                           
-[107] GlobalOptions_0.1.4                    
-[108] KernSmooth_2.23-27                     
-[109] vipor_0.4.7                            
-[110] parallel_4.4.2                         
-[111] ggrastr_1.0.2                          
-[112] restfulr_0.0.17                        
-[113] pillar_1.11.1                          
-[114] vctrs_0.7.3                            
-[115] gplots_3.3.0                           
-[116] ggpubr_1.0.0                           
-[117] promises_1.5.0                         
-[118] car_3.1-5                              
-[119] cluster_2.1.8.3                        
-[120] beeswarm_0.4.0                         
-[121] evaluate_1.0.5                         
-[122] magick_2.9.1                           
-[123] GenomicFeatures_1.58.0                 
-[124] cli_3.6.6                              
-[125] locfit_1.5-9.12                        
-[126] compiler_4.4.2                         
-[127] Rsamtools_2.22.0                       
-[128] rlang_1.3.0                            
-[129] crayon_1.5.3                           
-[130] ggsignif_0.6.4                         
-[131] labeling_0.4.3                         
-[132] ggbeeswarm_0.7.3                       
-[133] getPass_0.2-4                          
-[134] plyr_1.8.9                             
-[135] fs_2.1.0                               
-[136] stringi_1.8.9                          
-[137] gridBase_0.4-7                         
-[138] BiocParallel_1.40.2                    
-[139] Biostrings_2.74.1                      
-[140] lazyeval_0.2.3                         
-[141] GOSemSim_2.32.0                        
-[142] Matrix_1.7-6                           
-[143] BSgenome_1.74.0                        
-[144] hms_1.1.4                              
-[145] patchwork_1.3.2                        
-[146] bit64_4.8.6                            
-[147] KEGGREST_1.46.0                        
-[148] statmod_1.5.2                          
-[149] SummarizedExperiment_1.36.0            
-[150] broom_1.0.13                           
-[151] igraph_2.3.4                           
-[152] memoise_2.0.1                          
-[153] bslib_0.12.0                           
-[154] ggtree_3.14.0                          
-[155] fastmatch_1.1-8                        
-[156] bit_4.6.0                              
-[157] ape_5.8-1                              </code></pre>
+ [58] SparseArray_1.6.2                      
+ [59] xfun_0.61                              
+ [60] qvalue_2.38.0                          
+ [61] MatrixGenerics_1.18.1                  
+ [62] withr_3.0.3                            
+ [63] fastmap_1.2.0                          
+ [64] boot_1.3-32                            
+ [65] caTools_1.18.4                         
+ [66] callr_3.8.0                            
+ [67] digest_0.6.39                          
+ [68] timechange_0.4.0                       
+ [69] R6_2.6.1                               
+ [70] gridGraphics_0.5-1                     
+ [71] seqPattern_1.38.0                      
+ [72] colorspace_2.1-3                       
+ [73] Cairo_1.7-0                            
+ [74] GO.db_3.20.0                           
+ [75] gtools_3.9.5                           
+ [76] dichromat_2.0-1                        
+ [77] RSQLite_3.53.3                         
+ [78] R.methodsS3_1.8.2                      
+ [79] generics_0.1.4                         
+ [80] data.table_1.18.6.1                    
+ [81] httr_1.4.9                             
+ [82] htmlwidgets_1.6.4                      
+ [83] S4Arrays_1.6.0                         
+ [84] whisker_0.4.1                          
+ [85] pkgconfig_2.0.3                        
+ [86] gtable_0.3.6                           
+ [87] blob_1.3.0                             
+ [88] S7_0.2.2                               
+ [89] impute_1.80.0                          
+ [90] XVector_0.46.0                         
+ [91] htmltools_0.5.9                        
+ [92] carData_3.0-6                          
+ [93] fgsea_1.32.4                           
+ [94] clue_0.3-68                            
+ [95] scales_1.4.0                           
+ [96] png_0.1-9                              
+ [97] ggfun_0.2.2                            
+ [98] knitr_1.52                             
+ [99] rstudioapi_0.19.0                      
+[100] tzdb_0.5.0                             
+[101] reshape2_1.4.5                         
+[102] rjson_0.2.23                           
+[103] nlme_3.1-171                           
+[104] curl_8.0.0                             
+[105] cachem_1.1.0                           
+[106] GlobalOptions_0.1.4                    
+[107] KernSmooth_2.23-27                     
+[108] vipor_0.4.7                            
+[109] parallel_4.4.2                         
+[110] ggrastr_1.0.2                          
+[111] restfulr_0.0.17                        
+[112] pillar_1.11.1                          
+[113] vctrs_0.7.3                            
+[114] gplots_3.3.0                           
+[115] ggpubr_1.0.0                           
+[116] promises_1.5.0                         
+[117] car_3.1-5                              
+[118] cluster_2.1.8.3                        
+[119] beeswarm_0.4.0                         
+[120] evaluate_1.0.5                         
+[121] magick_2.9.1                           
+[122] GenomicFeatures_1.58.0                 
+[123] cli_3.6.6                              
+[124] locfit_1.5-9.12                        
+[125] compiler_4.4.2                         
+[126] Rsamtools_2.22.0                       
+[127] rlang_1.3.0                            
+[128] crayon_1.5.3                           
+[129] ggsignif_0.6.4                         
+[130] labeling_0.4.3                         
+[131] ggbeeswarm_0.7.3                       
+[132] getPass_0.2-4                          
+[133] plyr_1.8.9                             
+[134] fs_2.1.0                               
+[135] stringi_1.8.9                          
+[136] gridBase_0.4-7                         
+[137] BiocParallel_1.40.2                    
+[138] Biostrings_2.74.1                      
+[139] lazyeval_0.2.3                         
+[140] GOSemSim_2.32.0                        
+[141] Matrix_1.7-6                           
+[142] BSgenome_1.74.0                        
+[143] hms_1.1.4                              
+[144] patchwork_1.3.2                        
+[145] bit64_4.8.6                            
+[146] KEGGREST_1.46.0                        
+[147] statmod_1.5.2                          
+[148] SummarizedExperiment_1.36.0            
+[149] broom_1.0.13                           
+[150] igraph_2.3.4                           
+[151] memoise_2.0.1                          
+[152] bslib_0.12.0                           
+[153] ggtree_3.14.0                          
+[154] fastmatch_1.1-8                        
+[155] bit_4.6.0                              
+[156] ape_5.8-1                              </code></pre>
 </div>
 </div>
 </div>
