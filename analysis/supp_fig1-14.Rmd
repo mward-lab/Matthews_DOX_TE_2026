@@ -1262,7 +1262,7 @@ pca_plot(
 ```{r SF19 H3K27me3 var}
 
 
-H3K27me3_pr_anno <- pca_H3K9me3$x %>% 
+H3K27me3_pr_anno <- pca_H3K27me3$x %>% 
   as.data.frame() %>% 
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
@@ -1291,7 +1291,7 @@ plots_H3K27me3 <- lapply(names(facs), function(f_label) {
 ```{r SF19 H3K36me3 var}
 
 
-H3K36me3_pr_anno <- pca_H3K9me3$x %>% 
+H3K36me3_pr_anno <- pca_H3K27me3$x %>% 
   as.data.frame() %>% 
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
