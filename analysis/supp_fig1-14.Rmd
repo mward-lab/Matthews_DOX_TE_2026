@@ -44,6 +44,7 @@ library(edgeR)
 library(RColorBrewer)
 library(ggVennDiagram)
 library(ChIPseeker)
+library(readxl)
 ```
 
 
@@ -848,54 +849,57 @@ ggplot(profile_long_H3K9me3, aes(x = position,y = signal, group = Individual,
  
 ```{r SF14 K27me3}
 profile_H3K27me3 <- read.delim(
-  "c:/Users/renee/Other_projects_data/DXR_data/H3K27me3_RNA_organogensis_promotor_5kb/H3K27me3_organogensis_promotor_profile_values.tsv",
-  header = FALSE,
+  "c:/Users/renee/Other_projects_data/DXR_data/H3K27me3_RNA_organogensis_promotor_5kb/H3K27me3_organogenesis_TSS_profile_values.tsv",
+   header = FALSE,
+  skip = 2,
   sep = "\t",
-  fill = TRUE,
   quote = "",
   check.names = FALSE,
   stringsAsFactors = FALSE
 )
 
-sample_rows_H3K27me3 <- profile_H3K27me3[-c(1, 2), ]
-profile_long_H3K27me3 <- sample_rows_H3K27me3 %>%
-  as_tibble(.name_repair = "minimal") %>%
-  dplyr::rename(sample = 1,region_group = 2) %>%
-  mutate(across(-c(sample, region_group), as.character)) %>% 
+profile_long_H3K27me3 <- profile_H3K27me3 %>%
+  as_tibble() %>%
+  dplyr::rename(sample = V1,region_group = V2) %>%
   pivot_longer(cols = -c(sample, region_group),
-    names_to = "matrix_column",
-    values_to = "signal") %>%
-  mutate(
-    matrix_column = as.integer(str_remove(matrix_column, "^V")),
-    signal = suppressWarnings(as.numeric(signal))) %>%
-  filter(!is.na(signal))%>%
-  group_by(sample, region_group) %>%
-  arrange(matrix_column, .by_group = TRUE) %>%
-  mutate(bin = row_number(),
-    position = -3000 + (bin - 0.5) * 25) %>%
-  ungroup() %>% 
-   mutate(
-    sample_id = sub("_noM_final$", "", sample)) %>% 
-  left_join(sampleinfo, by=c("sample_id"="Library ID")) %>% 
-  mutate(group=paste0(Treatment,"_",Timepoint)) %>% 
-  mutate(group=factor(group, levels=c("VEH_24T","VEH_24R","VEH_144R","DOX_24T","DOX_24R","DOX_144R")),Treatment=factor(Treatment,levels = c("VEH","DOX")))
+               names_to = "matrix_column",
+               values_to = "signal") %>%
+  mutate(bin = as.integer(str_remove(matrix_column, "^V")) - 2L,
+         signal = as.numeric(signal),
+         position = -5000 + (bin - 0.5) * 50,
+         sample_id = str_remove(sample, "_noM_final$")) %>%
+  left_join(sampleinfo,  by = c("sample_id" = "Library ID")) %>%
+  mutate(group = factor(paste0(Treatment, "_", Timepoint),
+                        levels = c("VEH_24T", "VEH_24R", "VEH_144R","DOX_24T", "DOX_24R", "DOX_144R")))
   
-ggplot(profile_long_H3K27me3, aes(x = position,y = signal, group = Individual,
-    color = Individual)) +
-  geom_line(linewidth = 0.7, alpha= 0.85) +
-  geom_vline(xintercept = 0,linetype = "dashed") +
-  ggplot2::facet_wrap(
-    facets = vars(group),
-    nrow = 2) +
+ggplot(
+  profile_long_H3K27me3,
+  aes(
+    x = position,
+    y = signal,
+    group = Individual,
+    color = Individual
+  )
+) +
+  geom_line(linewidth = 0.7, alpha = 0.85) +
+  geom_vline(
+    xintercept = c(0, 5000),
+    linetype = "dashed"
+  ) +
+  facet_wrap(~ group, nrow = 2) +
   scale_x_continuous(
-    breaks = c(-3000, 0, 3000),
-    labels = c("-3 kb", "TSS", "+3 kb")) +
-  labs(title="H3K27me3 promoter region signal",
-       x = "Distance from TSS",
-       y = "CPM-normalized H3K27me3 signal",
-       color = "Sample") +
+    breaks = c(-5000, -2500, 0, 2500, 5000),
+    labels = c("-5 kb", "-2.5 kb", "TSS", "+2.5 kb", "+5 kb")
+  ) +
+  labs(
+    title = "H3K27me3 across organogenesis gene TSS",
+    x = "Relative gene-body position",
+    y = "CPM-normalized H3K27me3 signal",
+    color = "Individual"
+  ) +
   theme_classic() +
-  scale_color_brewer(palette = "Set2")
+  scale_color_brewer(palette = "Set2")+
+  coord_cartesian(xlim=c(-2500,2500))
 
 ```
  
