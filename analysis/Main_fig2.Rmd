@@ -51,6 +51,11 @@ library(ChIPseeker)
 ```{r data loading}
 H3K27ac_repeat_results <- readRDS("data/RDS_files/H3K27ac_repName_results.RDS")
 
+H3K27ac_repeat_results <- H3K27ac_repeat_results %>% 
+  mutate(comparison=dplyr::recode(comparison,
+    "Set_2 vs Set_1"="Sustained vs Constitutive",
+    "Set_3 vs Set_1"="Transient vs Constitutive"))
+
 annotated_H3K27ac_ext200 <- readRDS("data/TE_annotation/annotated_H3K27ac_ext200_TE_overlaps.RDS")
 
 res_K27ac <- H3K27ac_repeat_results %>% 
@@ -83,7 +88,9 @@ H3K27ac_toptable_list <- bind_rows(H3K27ac_toplist, .id = "group")
 ```
 
 
-### Figure 2A
+### Figure 2A:
+
+
 ```{r Fig2a}
 ggplot(H3K27ac_repeat_results, aes(x = (odds_ratio), y = -log10(FDR),label = repName)) +
   geom_point(aes(color = odds_ratio > 1), size = 3) +
@@ -101,7 +108,7 @@ ggplot(H3K27ac_repeat_results, aes(x = (odds_ratio), y = -log10(FDR),label = rep
   labs(
     x = "(Odds Ratio)",
     y = "-log10(FDR)",
-    title = "all repName enrichment at H3K27ac extended ROI summits"
+    title = "TE sub-family enrichment in response clusters vs Consitutive"
   ) +
   theme_classic() +
   facet_wrap(~comparison)
@@ -110,7 +117,15 @@ ggplot(H3K27ac_repeat_results, aes(x = (odds_ratio), y = -log10(FDR),label = rep
 Complete code used in analysis will be found on [this webpage.](https://reneeisnowhere.github.io/DXR_continue/H3K27_TE_overlap_extend.html#calculating_all_subfamilies)
 
 
-### Figure 2B
+```{r, eval=FALSE}
+H3K27ac_repeat_results %>% 
+  dplyr::filter(grepl("^HERVI", repName))
+
+repeatmasker_clean %>% 
+ dplyr::filter(grepl("^MER44B", repName))
+```
+
+### Figure 2B:
 
 ```{r Fig2B-DNA}
 cluster_levels <- c("Set_1", "Set_2", "Set_3", "not_assigned")
@@ -179,8 +194,8 @@ row_ha_chronic <- rowAnnotation(
     repName = repName_colors_chronic))
 
 Heatmap(
-  H3K27ac_chronic_mat,
-  name = "LFC chronic",
+  H3K27ac_chronic_mat,column_title = "Sustained response TE",
+  name = "LFC",
   col = col_fun_chronic,
   left_annotation = row_ha_chronic,
    row_split = H3K27ac_chronic_force_df$repClass,
@@ -258,8 +273,8 @@ row_ha_acute <- rowAnnotation(
     repName = repName_colors_acute))
 
 Heatmap(
-  H3K27ac_acute_mat,
-  name = "LFC acute",
+  H3K27ac_acute_mat,column_title = "Transient response TEs",
+  name = "LFC",
   col = col_fun_acute,
   left_annotation = row_ha_acute,
    row_split = H3K27ac_acute_force_df$repClass,
@@ -272,7 +287,7 @@ Heatmap(
   cluster_columns = FALSE)
 ```
 
-### Figure 2C
+### Figure 2C:
 
 
 ```{r}
@@ -315,7 +330,14 @@ plot_2hist_deeptools_matrix <- function(matrix_file, bins = 400){
   long <- profiles_df |>
     pivot_longer(-pos_kb, names_to="sample", values_to="signal") |>
     separate(sample, into=c("mark","condition","time","extra"), sep="_") |>
-    mutate(sample = paste(mark,condition,time,sep="_"))
+     filter(mark != "H3K9me3") |>
+    mutate(sample = paste(mark,condition,time,sep="_"),
+           time = dplyr::recode(time,
+      "24T"  = "24+0",
+      "24R"  = "24+24",
+      "144R" = "24+144"
+    ),
+    condition=factor(condition, levels=c("VEH","DOX")))
 
   title <- tools::file_path_sans_ext(basename(matrix_file))
 
@@ -337,7 +359,7 @@ matrix_files_cent <- list.files(
   pattern="matcenter_.*gz$",
   full.names=TRUE
 )
-patterns <- c("LTR10E", "MER61E")
+patterns <- c( "MER61E","LTR10E")
 map_set <- matrix_files_cent[str_detect(matrix_files_cent, paste(patterns, collapse = "|"))]
 
 plots_cent <- lapply(map_set, plot_2hist_deeptools_matrix)
@@ -347,13 +369,122 @@ for (p in plots_cent) {
 
 ```
 
-### Figure 2D
+### Figure 2D:
 
 ```{r}
+annotated_H3K27ac_extended <- readRDS("data/TE_annotation/annotated_H3K27ac_ext200_TE_overlaps.RDS")
+
+LTR_df <- readRDS("data/RDS_files/LTR_DF_hg38.RDS")
+
+Mer_list <- c("MER61-int","MER61A","MER61B","MER61C","MER61D","MER61E","MER61F")
+Ltr_list <- c("LTR10A","LTR10B","LTR10B1","LTR10B2","LTR10C","LTR10D","LTR10E","LTR10F","LTR10G")
+
+hgLTR_mer <- LTR_df %>% 
+  filter(repName %in% Mer_list) %>% 
+  dplyr::select(repClass,repFamily,repName,RM_id) %>% 
+  mutate(Peakid="NA",
+         annotation="NA",
+         geneId="NA",
+         distanceToTSS=0,
+         summit_pos="0",
+         TE_status="TE",
+         SINE_status="wnot_SINE",
+         LINE_status="wnot_LINE",
+         LTR_status="LTR",
+         DNA_status="wnot_LTR",
+         SVA_status="wnot_SVA",
+         cluster="hg38")
+
+
+hgLTR_ltr <- LTR_df %>% 
+  filter(repName %in% Ltr_list) %>% 
+  dplyr::select(repClass,repFamily,repName,RM_id) %>% 
+  mutate(Peakid="NA",
+         annotation="NA",
+         geneId="NA",
+         distanceToTSS=0,
+         summit_pos="0",
+         TE_status="TE",
+         SINE_status="wnot_SINE",
+         LINE_status="wnot_LINE",
+         LTR_status="LTR",
+         DNA_status="wnot_LTR",
+         SVA_status="wnot_SVA",
+         cluster="hg38")
 
 
 
+df_clean <- annotated_H3K27ac_extended %>%
+  separate_rows(repClass,repFamily,repName,repID, sep = ";")
 
+prop_table_all <- df_clean %>%
+  filter(repName %in% Mer_list) %>%
+  bind_rows(hgLTR_mer) %>% 
+  mutate(
+    cluster = if_else(is.na(cluster), "NA", cluster),
+    clus_names = case_when(
+      cluster == "Set_1" ~ "No response",
+      cluster == "Set_2" ~ "Sustained response",
+      cluster == "Set_3" ~ "Acute response",
+      cluster == "hg38" ~ "hg38",
+      TRUE ~ "Not assigned"
+    )
+  ) %>%
+  count(clus_names, repName) %>%
+  group_by(clus_names) %>%
+  mutate(prop = n / sum(n)) %>%
+  ungroup() %>% 
+  mutate(clus_names=factor(clus_names, levels = c("hg38","No response","Acute response","Sustained response","Not assigned"),labels = c("hg38","Constitutuve","Transient response","Sustained response","Not assigned")))
+
+
+ggplot(prop_table_all, aes(x = clus_names, y = prop, fill = repName)) +
+  geom_col() +
+  theme_classic() +
+  labs(
+    x = "H3K27ac response group",
+    y = "Proportion",
+    fill = "MER61 subfamily",
+    title = "MER61 subfamily composition across H3K27ac sets"
+  )+
+ scale_fill_brewer(palette = "Set2")
+```
+
+### Figure 2E:  
+
+
+```{r}
+ltr_list_colors <- c("#8dd3c7","#ffffb3","#bebada","#fb8072","#80b1d3","#fdb462", "#b3de69","#fccde5","#d9d9d9")
+
+prop_table_all_ltr <- df_clean %>%
+  filter(repName %in% Ltr_list) %>%
+  bind_rows(hgLTR_ltr) %>% 
+  mutate(
+    cluster = if_else(is.na(cluster), "NA", cluster),
+    clus_names = case_when(
+      cluster == "Set_1" ~ "No response",
+      cluster == "Set_2" ~ "Sustained response",
+      cluster == "Set_3" ~ "Acute response",
+      cluster == "hg38" ~ "hg38",
+      TRUE ~ "Not assigned"
+    )
+  ) %>%
+  count(clus_names, repName) %>%
+  group_by(clus_names) %>%
+  mutate(prop = n / sum(n)) %>%
+  ungroup() %>% 
+  mutate(clus_names=factor(clus_names, levels = c("hg38","No response","Acute response","Sustained response","Not assigned"),labels = c("hg38","Constitutuve","Transient response","Sustained response","Not assigned")))
+
+
+ggplot(prop_table_all_ltr, aes(x = clus_names, y = prop, fill = repName)) +
+  geom_col() +
+  theme_classic() +
+  labs(
+    x = "H3K27ac response group",
+    y = "Proportion",
+    fill = "LTR10 subfamily",
+    title = "LTR10 subfamily composition across H3K27ac sets"
+  )+
+ scale_fill_manual(values=ltr_list_colors)
 
 
 
@@ -361,19 +492,6 @@ for (p in plots_cent) {
 
 
 ```
-
-
-
-
-### Figure 2E
-
-
-```{r}
-
-
-
-```
-
 
 
 
@@ -403,11 +521,12 @@ grouped_cluster_info %>%
     limits = c(0, 1), expand = expansion(mult = c(0, 0.02))) +
   ggtitle("Proportions of each sub-family")+
   labs(
-    title = "TE sub-family",
-    x = "Proportion",
+    title = "TE sub-family copy percentages",
+    x = "Percentage",
     y = NULL,
     fill = "Cluster"
   ) +
+  scale_y_discrete(limits = rev)+
   theme_classic()
 
 ```
