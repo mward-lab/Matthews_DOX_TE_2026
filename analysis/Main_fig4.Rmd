@@ -1,0 +1,1241 @@
+---
+title: "Main_fig4"
+author: "Renee Matthews"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+	echo = TRUE,
+	message = FALSE,
+	warning = FALSE,
+	dev = c("png","pdf")
+)
+```
+
+```{css, echo=FALSE}
+pre {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+pre[class] {
+  max-height: 200px;
+}
+```
+
+
+```{r library entries}
+library(tidyverse)
+library(GenomicRanges)
+library(plyranges)
+library(genomation)
+library(readr)
+library(rtracklayer)
+library(stringr)
+library(ggrepel)
+library(DT)
+library(ComplexHeatmap)
+library(circlize)
+library(ggalluvial)
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+library(edgeR)
+library(RColorBrewer)
+library(ggVennDiagram)
+library(ChIPseeker)
+library(Biostrings)
+library(pwalign)
+library(BSgenome.Hsapiens.UCSC.hg38)
+```
+
+
+```{r loading data}
+ 
+mint_anno <- readRDS("data/RDS_files/MER61E_intermediate_dataframe.RDS")
+lint_anno <- readRDS("data/RDS_files/LTR10E_intermediate_dataframe.RDS")
+
+H3K27ac_summit_gr <- readRDS("data/RDS_files/H3K27ac_complete_summit_gr.RDS")
+ H3K27ac_summit_gr_ext <- resize(H3K27ac_summit_gr, width(H3K27ac_summit_gr)+400, fix = "center")
+
+peakAnnoList_H3K27ac <- readRDS("data/motif_lists/H3K27ac_annotated_peaks.RDS")
+
+H3K27ac_lookup <- imap_dfr(peakAnnoList_H3K27ac[1:3], ~
+  tibble(Peakid = .x@anno$Peakid, cluster = .y)
+)
+
+H3K27ac_sets_gr <- lapply(peakAnnoList_H3K27ac, function(df) {
+  as_granges(df)
+})
+
+##assigning Peakid as name of summit region
+ mcols(H3K27ac_summit_gr)$name <- mcols(H3K27ac_summit_gr)$Peakid
+ 
+
+
+
+```
+
+
+```{r functions}
+
+prop_plot_mod <- function(data, group_col, yes_no_col) {
+
+  # Prepare data
+  plot_data <- data %>%
+    mutate(cluster = tidyr::replace_na(cluster, "NA"),
+           cluster = factor(cluster, levels = c("Set_3", "Set_1", "not_assigned", "NA"))) %>%
+    filter(cluster %in% c("Set_3", "Set_1", "not_assigned", "NA")) %>%
+    mutate(alt_cluster = if_else(cluster == "Set_3", "Transient TE", "Non-Transient TE"),
+           alt_cluster = factor(alt_cluster, levels = c("Transient TE", "Non-Transient TE")))
+
+  
+  # Pairwise comparisons against Set_3
+  comparison_groups <- c("Non-Transient TE")
+
+  test_results <- lapply(comparison_groups, function(g) {
+
+    test_df <- plot_data %>%
+      filter(alt_cluster %in% c("Transient TE", g))
+
+    tab <- table(test_df$alt_cluster,
+              test_df[[rlang::as_name(rlang::ensym(yes_no_col))]])
+
+    # Check expected counts
+    chi <- suppressWarnings(chisq.test(tab))
+
+    if (any(chi$expected < 5)) {
+      test <- fisher.test(tab)
+      method <- "Fisher"
+    } else {
+      test <- chi
+      method <- "Chi-square"
+    }
+
+    data.frame(comparison = paste("Transient TE vs", g),
+               group = g,
+               p = test$p.value,
+               method = method)}) %>%
+    bind_rows() %>%
+    mutate(p_adj = p.adjust(p, method = "BH"),
+           label = paste0("p=", format.pval(p_adj, digits = 2, eps = 0.001)),
+           y = 1.10)
+
+
+  # Proportions
+  count_data <- plot_data %>%
+    count({{ group_col }}, {{ yes_no_col }}) %>%
+    group_by({{ group_col }}) %>%
+    mutate(prop = n / sum(n)) %>%
+    ungroup() 
+
+
+  # Plot
+  ggplot(count_data,aes(x = {{ group_col }},y = prop,
+      fill = {{ yes_no_col }})) +
+    geom_col() +
+    geom_text(aes(label = paste0(scales::percent(prop, accuracy = 1), "\n(n=", n, ")")),
+              position = position_stack(vjust = 0.5)) +
+
+    # p-values over comparison groups
+    geom_text(data = test_results,aes(x = group,y = y, label = label),
+              inherit.aes = FALSE,
+              size = 3.5) +
+    scale_y_continuous(labels = scales::percent,
+                       limits = c(0, 1.3),
+                       breaks = seq(0, 1, 0.25)) +
+    scale_fill_manual(values =RColorBrewer::brewer.pal(12, "Paired")[1:2]) +
+
+    labs(x = NULL,y = "Percentage") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 90,
+                                     hjust = 1))
+}
+
+prop_plot_mod_ltr <- function(data, group_col, yes_no_col) {
+
+  # Prepare data
+   plot_data <- data %>%
+    mutate(cluster = tidyr::replace_na(cluster, "NA"),
+           cluster = factor(cluster, levels = c("Set_3", "Set_1", "not_assigned", "NA"))) %>%
+    filter(cluster %in% c("Set_3", "Set_1", "not_assigned", "NA")) %>%
+    mutate(alt_cluster = if_else(cluster == "Set_3", "Transient TE", "Non-Transient TE"),
+           alt_cluster = factor(alt_cluster, levels = c("Transient TE", "Non-Transient TE")))
+  
+  # Pairwise comparisons against Set_3
+  comparison_groups <- c("Non-Transient TE")
+
+  test_results <- lapply(comparison_groups, function(g) {
+
+    test_df <- plot_data %>%
+      filter(alt_cluster %in% c("Transient TE", g))
+
+    tab <- table(test_df$alt_cluster,
+              test_df[[rlang::as_name(rlang::ensym(yes_no_col))]])
+
+    # Check expected counts
+    chi <- suppressWarnings(chisq.test(tab))
+
+    if (any(chi$expected < 5)) {
+      test <- fisher.test(tab)
+      method <- "Fisher"
+    } else {
+      test <- chi
+      method <- "Chi-square"
+    }
+
+    data.frame(comparison = paste("Transient TE vs", g),
+               group = g,
+               p = test$p.value,
+               method = method)}) %>%
+    bind_rows() %>%
+    mutate(p_adj = p.adjust(p, method = "BH"),
+           label = paste0("p=", format.pval(p_adj, digits = 2, eps = 0.001)),
+           y = 1.10)
+
+
+  # Proportions
+  count_data <- plot_data %>%
+    count({{ group_col }}, {{ yes_no_col }}) %>%
+    group_by({{ group_col }}) %>%
+    mutate(prop = n / sum(n)) %>%
+    ungroup()%>% 
+    mutate(alt_cluster=recode(alt_cluster,
+                              "acute_TE"="Transient TE",
+                              "non_acute_TE"= "Non-Transient TE"))
+
+
+  # Plot
+  ggplot(count_data,aes(x = {{ group_col }},y = prop,
+      fill = {{ yes_no_col }})) +
+    geom_col() +
+    geom_text(aes(label = paste0(scales::percent(prop, accuracy = 1), "\n(n=", n, ")")),
+              position = position_stack(vjust = 0.5)) +
+
+    # p-values over comparison groups
+    geom_text(data = test_results,aes(x = group,y = y, label = label),
+              inherit.aes = FALSE,
+              size = 3.5) +
+    scale_y_continuous(labels = scales::percent,
+                       limits = c(0, 1.3),
+                       breaks = seq(0, 1, 0.25)) +
+    scale_fill_manual(values =RColorBrewer::brewer.pal(12, "Paired")[3:4]) +
+
+    labs(x = NULL,y = "Proportion") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 90,
+                                     hjust = 1))
+}
+
+```
+
+  
+  
+### Figure 4A and B:
+
+Data taken from JASPER 2024 p53 canonical site;  MA0106.1
+
+```{r fig4ab}
+prop_plot_mod(mint_anno, alt_cluster, p53_fullsite)+
+  ggtitle("MER61E and p53 full-site")
+
+prop_plot_mod_ltr(lint_anno, alt_cluster, p53_fullsite)+
+  ggtitle("LTR10E and p53 full-site")
+
+
+prop_plot_mod_ltr(lint_anno,alt_cluster, TP53_HEPG2_overlap)+
+  ggtitle("Published TP53 regions from HepG2 cells and LTR10E overlaps")
+
+
+```
+
+### Figure 4C and D:
+
+```{r}
+prop_plot_mod(mint_anno, alt_cluster, p53_halfsite)+
+  ggtitle("MER61E and p53 half-site")
+
+prop_plot_mod_ltr(lint_anno, alt_cluster, p53_halfsite)+
+  ggtitle("LTR10E and p53 half-site")
+
+```
+
+
+### Figure 4E and F:
+
+
+```{r}
+prop_plot_mod(mint_anno, alt_cluster, TP53_HEPG2_overlap)+
+  ggtitle("MER61E and Published TP53 regions from HepG2 cells")
+
+prop_plot_mod_ltr(lint_anno,alt_cluster, TP53_HEPG2_overlap)+
+  ggtitle("LTR10E and Published TP53 regions from HepG2 cells")
+
+```
+
+Complete code used in analysis will be found on [this webpage.](https://reneeisnowhere.github.io/DXR_continue/MER61E_build2.html)
+
+
+
+### Figure 4G:
+
+```{r more functions}
+MER61E_regions <- import("data/Bed_exports/repeatmasker_sets/ERV1/MER61E_ERV1_LTR.bed")
+
+LTR10E_regions <- import("data/Bed_exports/repeatmasker_sets/ERV1/LTR10E_ERV1_LTR.bed")
+
+LTR10E_ref <- readDNAStringSet(
+  "C:/Users/renee/Other_projects_data/DXR_data/DF000000396_LTR10E_consensus.fa")
+repeatmasker_clean <- readRDS("data/RDS_files/repeatmasker_clean.RDS")
+repeatmasker_clean <- repeatmasker_clean %>%  mutate(RM_id=paste0(genoName,":",start,"-",end,":",id))
+
+LTR10E_rmsk <- repeatmasker_clean %>%
+  filter(repName == "LTR10E") %>%
+  dplyr::select(
+    genoName, genoStart, genoEnd, strand,
+    repName, repStart, repEnd, repLeft,
+    milliDiv, milliDel, milliIns,RM_id)
+
+LTR10E_consensus <- repeatmasker_clean %>%
+  dplyr::filter(repName == "LTR10E") %>%
+  mutate(
+    consensus_start = if_else(
+      strand == "+", repStart, repLeft),
+    consensus_end = repEnd,
+    consensus_length = if_else(strand == "+",
+                               repEnd - repLeft,
+                               repEnd - repStart))
+
+
+MER61E_ref <- readDNAStringSet(
+  "C:/Users/renee/Other_projects_data/DXR_data/DF000000887_MER61E_consensus.fa")
+
+MER61E_rmsk <- repeatmasker_clean %>%
+  filter(repName == "MER61E") %>%
+  dplyr::select(
+    genoName, genoStart, genoEnd, strand,
+    repName, repStart, repEnd, repLeft,
+    milliDiv, milliDel, milliIns)
+
+
+MER61E_consensus <- repeatmasker_clean %>%
+  filter(repName == "MER61E") %>%
+  mutate(
+    consensus_start = if_else(
+      strand == "+", repStart, repLeft
+    ),
+    consensus_end = repEnd,
+    consensus_length = if_else(
+      strand == "+",
+      repEnd - repLeft,
+      repEnd - repStart
+    )
+  )
+
+
+hg38 <- BSgenome.Hsapiens.UCSC.hg38
+
+MER61E_sequences <- getSeq(hg38, MER61E_regions)
+names(MER61E_sequences) <-  MER61E_regions$name
+
+LTR10E_sequences <- getSeq(hg38, LTR10E_regions)
+names(LTR10E_sequences) <-  LTR10E_regions$name
+
+
+MER61E_cluster_df <- mint_anno %>% dplyr::select(repID,cluster)
+
+LTR10E_cluster_df <- lint_anno %>% dplyr::select(repID,cluster)
+
+MER61E_position_maps <- readRDS("data/RDS_files/MER61E_position_maps.RDS")
+LTR10E_position_maps <- readRDS("data/RDS_files/LTR10E_position_maps.RDS")
+
+
+sampleinfo <- read_delim("data/sample_info.tsv", delim = "\t")
+
+
+```
+
+
+```{r functions 4G}
+make_position_map <- function(aln) {
+
+  pat <- strsplit(
+    as.character(pwalign::alignedPattern(aln)[[1]]),
+    ""
+  )[[1]]
+
+  sub <- strsplit(
+    as.character(pwalign::alignedSubject(aln)[[1]]),
+    ""
+  )[[1]]
+
+  p_start <- as.integer(start(pattern(aln))[1])
+  s_start <- as.integer(start(subject(aln))[1])
+
+  p_pos <- p_start - 1L + cumsum(pat != "-")
+  s_pos <- s_start - 1L + cumsum(sub != "-")
+
+  tibble(
+    TE_position = p_pos[pat != "-" & sub != "-"],
+    consensus_position = s_pos[pat != "-" & sub != "-"]
+  )
+}
+
+
+
+get_TE_fimo_sites <- function(fimo_gr, TE_regions, family_name) {
+
+  hits <- findOverlaps(
+    fimo_gr,
+    TE_regions,
+    type = "within",
+    ignore.strand = TRUE
+  )
+
+  q <- queryHits(hits)
+  s <- subjectHits(hits)
+
+  tibble(
+    family = family_name,
+    TE_name = TE_regions$name[s],
+    chr = as.character(seqnames(fimo_gr))[q],
+    TE_start = start(TE_regions)[s],
+    TE_end = end(TE_regions)[s],
+    TE_strand = as.character(strand(TE_regions))[s],
+    motif_start = start(fimo_gr)[q],
+    motif_end = end(fimo_gr)[q],
+    motif_strand = as.character(strand(fimo_gr))[q]
+  )
+}
+
+
+
+get_alignment_blocks <- function(position_maps) {
+
+  imap_dfr(position_maps, function(pos_map, TE_name) {
+
+    pos_map %>%
+      filter(
+        !is.na(TE_position),
+        !is.na(consensus_position)
+      ) %>%
+      arrange(TE_position) %>%
+      mutate(
+        new_block =
+          TE_position - lag(TE_position, default = -1L) != 1 |
+          consensus_position -
+            lag(consensus_position, default = -1L) != 1,
+
+        block_ID = cumsum(new_block)
+      ) %>%
+      group_by(block_ID) %>%
+      summarise(
+        TE_start = min(TE_position),
+        TE_end = max(TE_position),
+        consensus_start = min(consensus_position),
+        consensus_end = max(consensus_position),
+        block_width = dplyr::n(),
+        .groups = "drop"
+      ) %>%
+      mutate(TE_name = TE_name)
+
+  })
+}
+
+
+map_fimo_to_consensus <- function(fimo_sites,
+                                  position_maps) {
+
+  fimo_sites %>%
+    mutate(
+      consensus_positions = pmap(
+        list(TE_name, start, end),
+        function(TE_name, start, end) {
+
+          pos_map <- position_maps[[TE_name]]
+
+          if (is.null(pos_map)) {
+            return(rep(NA_integer_, end - start + 1L))
+          }
+
+          pos_map$consensus_position[
+            match(
+              seq.int(start, end),
+              pos_map$TE_position
+            )
+          ]
+        }
+      )
+    ) %>%
+    mutate(
+      n_mapped = map_int(
+        consensus_positions,
+        ~ sum(!is.na(.x))
+      ),
+
+      motif_width = end - start + 1L,
+
+      contiguous = map_lgl(
+        consensus_positions,
+        ~ !anyNA(.x) && all(diff(.x) == 1)
+      ),
+
+      mapping_status = case_when(
+        n_mapped == 0 ~ "Not mapped",
+        n_mapped < motif_width ~ "Partially mapped",
+        contiguous ~ "Fully aligned - no gap",
+        TRUE ~ "Fully aligned - with gap"
+      )
+    )
+}
+
+
+
+```
+
+```{r}
+
+ p53_mapping_colors <- c( 
+   "Fully aligned - no gap" = "black",
+   "Fully aligned - with gap" = "darkorange2",
+   "Partially mapped" = "purple3")
+
+families <- c("MER61E", "LTR10E")
+fimo_dir <- "C:/Users/renee/Other_projects_data/DXR_data/fimo_results"
+ref_dir  <- "C:/Users/renee/Other_projects_data/DXR_data"
+
+regions <- setNames(lapply(families, function(f)
+  import(glue::glue("data/Bed_exports/repeatmasker_sets/ERV1/{f}_ERV1_LTR.bed"))),
+  families)
+
+position_maps <- setNames(lapply(families, function(f)
+  readRDS(glue::glue("data/RDS_files/{f}_position_maps.RDS"))), families)
+
+ref_files <- c(MER61E = "DF000000887_MER61E_consensus.fa",
+               LTR10E = "DF000000396_LTR10E_consensus.fa")
+
+TE_consensus <- do.call(c, unname(lapply(file.path(ref_dir, ref_files), readDNAStringSet)))
+names(TE_consensus) <- names(ref_files)
+
+
+TE_consensus_lengths <- tibble(family = names(TE_consensus),
+                               consensus_length = width(TE_consensus))
+
+TE_lengths <- imap_dfr(regions, ~ tibble(family = .y,
+                                         TE_name = .x$name,
+                                         TE_width = width(.x)))
+
+cluster_levels <- c("Transient", "Constitutive", "Sustained",
+                    "not_assigned", "No cluster")
+
+cluster_colors <- c(Transient      = "indianred3",
+                    Constitutive   = "steelblue",
+                    Sustained      = "goldenrod2",
+                    not_assigned = "darkseagreen3",
+                    `No cluster`   = "grey70")
+
+
+TE_cluster_df <- bind_rows(MER61E = mint_anno, LTR10E = lint_anno, .id = "family") %>%
+  dplyr::select(family, TE_name = repID, cluster) %>%
+  distinct() %>%
+  mutate(
+    cluster = tidyr::replace_na(cluster, "NA"),
+    cluster = dplyr::case_match(cluster,
+      "Set_3"        ~ "Transient",
+      "Set_1"        ~ "Constitutive",
+      "Set_2"        ~ "Sustained",
+      "not_assigned" ~ "not_assigned",
+      "NA"           ~ "No cluster"
+    ),
+    cluster = factor(cluster, levels = cluster_levels)
+  )
+
+milliDiv_df <- repeatmasker_clean %>%
+  dplyr::select(TE_name = RM_id, milliDiv) %>%
+  distinct()
+
+```
+
+mapping fimo:
+
+```{r}
+read_fimo_gr <- function(fam) {
+  read_tsv(file.path(fimo_dir, paste0(fam, "_ERV1_LTR_fimo"), "fimo.tsv"),
+           comment = "#", show_col_types = FALSE) %>%
+    makeGRangesFromDataFrame(seqnames.field = "sequence_name",
+                             start.field = "start", end.field = "stop",
+                             strand.field = "strand", keep.extra.columns = TRUE)
+}
+
+TE_fimo_sites <- imap_dfr(regions, ~ get_TE_fimo_sites(read_fimo_gr(.y), .x, .y)) %>%
+  mutate(
+    start = if_else(TE_strand == "+", motif_start - TE_start + 1L, TE_end - motif_end + 1L),
+    end   = if_else(TE_strand == "+", motif_end   - TE_start + 1L, TE_end - motif_start + 1L)
+  )
+
+TE_fimo_mapped <- imap_dfr(position_maps, ~ map_fimo_to_consensus(
+  filter(TE_fimo_sites, family == .y), .x))
+
+TE_alignment_blocks <- imap_dfr(position_maps, ~ mutate(get_alignment_blocks(.x), family = .y))
+
+TE_fimo_mapped_blocks <- TE_fimo_mapped %>%
+  mutate(motif_ID = row_number()) %>%
+  filter(n_mapped > 0) %>%
+  tidyr::unnest_longer(consensus_positions, indices_to = "motif_position") %>%
+  filter(!is.na(consensus_positions)) %>%
+  group_by(family, TE_name, motif_ID, mapping_status) %>%
+  arrange(motif_position, .by_group = TRUE) %>%
+  mutate(block_ID = cumsum(
+    is.na(lag(motif_position)) |
+      motif_position - lag(motif_position) != 1 |
+      consensus_positions - lag(consensus_positions) != 1)) %>%
+  group_by(block_ID, .add = TRUE) %>%
+  summarise(consensus_start = min(consensus_positions),
+            consensus_end   = max(consensus_positions), .groups = "drop")
+
+
+TE_plot_order <- TE_alignment_blocks %>%
+  group_by(family, TE_name) %>%
+  summarise(aligned_width = sum(block_width), .groups = "drop") %>%
+  left_join(TE_lengths,     by = c("family", "TE_name")) %>%
+  left_join(TE_cluster_df,  by = c("family", "TE_name"), relationship = "many-to-one") %>%
+  left_join(milliDiv_df,    by = "TE_name",              relationship = "many-to-one") %>%
+  mutate(pct_TE_coverage = aligned_width / TE_width * 100) %>%
+  arrange(family, cluster, desc(is.na(pct_TE_coverage)),
+          pct_TE_coverage, desc(milliDiv), TE_name) %>%
+  group_by(family, cluster) %>%
+  mutate(TE_order = row_number()) %>%
+  ungroup()
+
+
+order_key <- TE_plot_order %>% dplyr::select(family, TE_name, cluster, TE_order)
+
+
+TE_alignment_blocks_pct   <- left_join(TE_alignment_blocks,   order_key, by = c("family", "TE_name"))
+TE_fimo_mapped_blocks_pct <- left_join(TE_fimo_mapped_blocks, order_key, by = c("family", "TE_name"))
+
+TE_consensus_tracks <- TE_plot_order %>%
+  group_by(family, cluster) %>%
+  summarise(consensus_y = max(TE_order) + 2, .groups = "drop") %>%
+  left_join(TE_consensus_lengths, by = "family") %>%
+  mutate(consensus_start = 1, consensus_end = consensus_length)
+
+
+
+p53_halfsite <- DNAString("RRRCWWGYYY")
+
+consensus_p53_canonical <- imap_dfr(as.list(TE_consensus), function(seq, fam) {
+  hits <- matchPattern(p53_halfsite, seq, fixed = FALSE)
+  tibble(TE_name = fam,
+         start = start(hits),
+         end = end(hits),
+         sequence = as.character(hits))
+})
+
+
+TE_consensus_motif_tracks <- TE_consensus_tracks %>%
+  inner_join(dplyr::rename(consensus_p53_canonical, family = TE_name),
+             by = "family", relationship = "many-to-many")
+
+
+
+```
+
+and plotting
+```{r, fig.height=12}
+seg <- function(data, y, ..., lw) {
+  geom_segment(data = data,
+               aes(x = consensus_start - 0.5, xend = consensus_end + 0.5,
+                   y = {{ y }}, yend = {{ y }}, ...),
+               linewidth = lw, lineend = "butt")
+}
+
+ggplot() +
+  seg(TE_alignment_blocks_pct, TE_order, color = cluster, lw = 0.8) +
+  scale_color_manual(values = cluster_colors, name = "Cluster") +
+  ggnewscale::new_scale_color() +
+  seg(TE_fimo_mapped_blocks_pct, TE_order, color = mapping_status, lw = 1.5) +
+  scale_color_manual(values = p53_mapping_colors, name = "p53 half-site mapping") +
+  seg(TE_consensus_tracks, consensus_y, lw = 1.8) +
+  geom_segment(data = TE_consensus_motif_tracks,
+               aes(x = start - 0.5, xend = end + 0.5, y = consensus_y, yend = consensus_y),
+               linewidth = 2.5, color = "goldenrod2", lineend = "butt") +
+  facet_grid(cluster ~ family, scales = "free_y", space = "free_y") +
+  scale_y_reverse() +
+  labs(x = "Consensus position (bp)", y = "TE copies") +
+  theme_classic() +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(),
+        strip.background = element_blank(), strip.text = element_text(face = "bold"),
+        legend.position = "bottom", legend.box = "vertical")
+```
+
+
+<!-- ```{r} -->
+<!-- MER61E_fimo_sites <- get_TE_fimo_sites( -->
+<!--   MER61E_p53_fimo_gr, -->
+<!--   MER61E_regions, -->
+<!--   "MER61E" -->
+<!-- ) -->
+
+<!-- LTR10E_fimo_sites <- get_TE_fimo_sites( -->
+<!--   LTR10E_p53_fimo_gr, -->
+<!--   LTR10E_regions, -->
+<!--   "LTR10E" -->
+<!-- ) -->
+
+<!-- TE_fimo_sites <- bind_rows( -->
+<!--   MER61E_fimo_sites, -->
+<!--   LTR10E_fimo_sites -->
+<!-- ) -->
+
+<!-- TE_fimo_sites <- TE_fimo_sites %>% -->
+<!--   mutate( -->
+<!--     start = if_else( -->
+<!--       TE_strand == "+", -->
+<!--       motif_start - TE_start + 1L, -->
+<!--       TE_end - motif_end + 1L -->
+<!--     ), -->
+<!--     end = if_else( -->
+<!--       TE_strand == "+", -->
+<!--       motif_end - TE_start + 1L, -->
+<!--       TE_end - motif_start + 1L -->
+<!--     ), -->
+<!--     relative_strand = if_else( -->
+<!--       TE_strand == motif_strand, -->
+<!--       "+", "-" -->
+<!--     ) -->
+<!--   ) -->
+
+<!-- TE_cluster_df <- bind_rows( -->
+<!--   MER61E_cluster_df %>% -->
+<!--     dplyr::select(repID, cluster) %>% -->
+<!--     mutate(family = "MER61E"), -->
+
+<!--   LTR10E_cluster_df %>% -->
+<!--     dplyr::select(repID, cluster) %>% -->
+<!--     mutate(family = "LTR10E") -->
+<!-- ) %>% -->
+<!--   distinct() -->
+
+
+<!-- MER61E_alignment_blocks <- get_alignment_blocks( -->
+<!--   MER61E_position_maps -->
+<!-- ) -->
+
+<!-- LTR10E_alignment_blocks <- get_alignment_blocks( -->
+<!--   LTR10E_position_maps -->
+<!-- ) -->
+
+
+<!-- TE_alignment_blocks <- bind_rows( -->
+<!--   MER61E_alignment_blocks %>% -->
+<!--     mutate(family = "MER61E"), -->
+
+<!--   LTR10E_alignment_blocks %>% -->
+<!--     mutate(family = "LTR10E") -->
+<!-- ) %>% -->
+<!--   left_join( -->
+<!--     TE_cluster_df, -->
+<!--     by = c("TE_name" = "repID", "family"), -->
+<!--     relationship = "many-to-one" -->
+<!--   ) %>% -->
+<!--   mutate( -->
+<!--     Response = if_else( -->
+<!--       cluster %in% "Set_3", -->
+<!--       "Acute", -->
+<!--       "Non-acute" -->
+<!--     ) -->
+<!--   ) -->
+
+<!-- TE_alignment_blocks <- TE_alignment_blocks %>% -->
+<!--   dplyr::select(-any_of(c("TE_order", "aligned_width", "milliDiv"))) %>% -->
+<!--   left_join( -->
+<!--     (repeatmasker_clean %>% -->
+<!--       dplyr::select(RM_id, milliDiv) %>% -->
+<!--       distinct()), -->
+<!--     by = c("TE_name" = "RM_id"), -->
+<!--     relationship = "many-to-one" -->
+<!--   ) -->
+<!-- cluster_levels <- c( -->
+<!--   "Set_3", -->
+<!--   "Set_1", -->
+<!--   "not_assigned", -->
+<!--   "NA" -->
+<!-- ) -->
+<!-- cluster_colors <- c( -->
+<!--   "Set_3" = "indianred3", -->
+<!--   "Set_1" = "steelblue", -->
+<!--   "not_assigned" = "darkseagreen3", -->
+<!--   "NA" = "grey70" -->
+<!-- ) -->
+<!-- MER61E_fimo_mapped <- map_fimo_to_consensus( -->
+<!--   TE_fimo_sites %>% -->
+<!--     filter(family == "MER61E"), -->
+<!--   MER61E_position_maps -->
+<!-- ) -->
+
+<!-- LTR10E_fimo_mapped <- map_fimo_to_consensus( -->
+<!--   TE_fimo_sites %>% -->
+<!--     filter(family == "LTR10E"), -->
+<!--   LTR10E_position_maps -->
+<!-- ) -->
+
+<!-- TE_fimo_mapped <- bind_rows( -->
+<!--   MER61E_fimo_mapped, -->
+<!--   LTR10E_fimo_mapped -->
+<!-- ) -->
+<!-- ``` -->
+
+
+
+<!-- ```{r} -->
+<!-- TE_fimo_mapped_blocks <- TE_fimo_mapped %>% -->
+<!--   mutate(motif_ID = row_number()) %>% -->
+<!--   dplyr::filter(n_mapped > 0) %>% -->
+<!--   tidyr::unnest_longer( -->
+<!--     consensus_positions, -->
+<!--     indices_to = "motif_position" -->
+<!--   ) %>% -->
+<!--   dplyr::filter(!is.na(consensus_positions)) %>% -->
+<!--   group_by(family, TE_name, motif_ID, mapping_status) %>% -->
+<!--   arrange(motif_position, .by_group = TRUE) %>% -->
+<!--   mutate( -->
+<!--     new_block = -->
+<!--       row_number() == 1 | -->
+<!--       motif_position - -->
+<!--         lag(motif_position, default = -1L) != 1 | -->
+<!--       consensus_positions - -->
+<!--         lag(consensus_positions, default = -1L) != 1, -->
+
+<!--     block_ID = cumsum(new_block) -->
+<!--   ) %>% -->
+<!--   group_by( -->
+<!--     family, TE_name, motif_ID, -->
+<!--     mapping_status, block_ID -->
+<!--   ) %>% -->
+<!--   summarise( -->
+<!--     consensus_start = min(consensus_positions), -->
+<!--     consensus_end = max(consensus_positions), -->
+<!--     .groups = "drop" -->
+<!--   ) -->
+
+<!-- # TE_fimo_mapped_blocks <- TE_fimo_mapped_blocks %>% -->
+<!-- #   dplyr::select( -->
+<!-- #     -any_of(c( -->
+<!-- #       "TE_order", "TE_order.x", "TE_order.y", -->
+<!-- #       "cluster", "cluster.x", "cluster.y", -->
+<!-- #       "milliDiv", "milliDiv.x", "milliDiv.y" -->
+<!-- #     )) -->
+<!-- #   ) %>% -->
+<!-- #   left_join( -->
+<!-- #     TE_plot_order %>% -->
+<!-- #       dplyr::select( -->
+<!-- #         family, -->
+<!-- #         TE_name, -->
+<!-- #         cluster, -->
+<!-- #         TE_order, -->
+<!-- #         milliDiv -->
+<!-- #       ) %>% -->
+<!-- #       distinct(), -->
+<!-- #     by = c("family", "TE_name"), -->
+<!-- #     relationship = "many-to-one" -->
+<!-- #   ) -->
+
+<!-- TE_lengths <- bind_rows( -->
+<!--   tibble( -->
+<!--     family = "MER61E", -->
+<!--     TE_name = MER61E_regions$name, -->
+<!--     TE_width = width(MER61E_regions) -->
+<!--   ), -->
+<!--   tibble( -->
+<!--     family = "LTR10E", -->
+<!--     TE_name = LTR10E_regions$name, -->
+<!--     TE_width = width(LTR10E_regions) -->
+<!--   ) -->
+<!-- ) -->
+
+<!-- TE_consensus_lengths <- tibble( -->
+<!--   family = names(TE_consensus), -->
+<!--   consensus_length = width(TE_consensus) -->
+<!-- ) -->
+
+
+<!-- TE_alignment_coverage <- TE_alignment_blocks %>% -->
+<!--   group_by(family, TE_name) %>% -->
+<!--   summarise( -->
+<!--     aligned_width = sum(block_width), -->
+<!--     .groups = "drop" -->
+<!--   ) %>% -->
+<!--   left_join( -->
+<!--     TE_lengths, -->
+<!--     by = c("family", "TE_name") -->
+<!--   ) %>% -->
+<!--   left_join( -->
+<!--     TE_consensus_lengths, -->
+<!--     by = "family" -->
+<!--   ) %>% -->
+<!--   mutate( -->
+<!--     pct_TE_coverage = -->
+<!--       aligned_width / TE_width * 100, -->
+
+<!--     pct_consensus_coverage = -->
+<!--       aligned_width / consensus_length * 100 -->
+<!--   ) -->
+
+
+<!-- TE_plot_order_percentTE <- TE_alignment_blocks %>% -->
+<!--   dplyr::select( -->
+<!--     family, cluster, TE_name, milliDiv -->
+<!--   ) %>% -->
+<!--   distinct() %>% -->
+<!--   left_join( -->
+<!--     TE_alignment_coverage, -->
+<!--     by = c("family", "TE_name"), -->
+<!--     relationship = "one-to-one" -->
+<!--   ) %>% -->
+<!--   group_by(family, cluster) %>% -->
+<!--   arrange( -->
+<!--     desc(is.na(pct_TE_coverage)), -->
+<!--     pct_TE_coverage, -->
+<!--     desc(milliDiv), -->
+<!--     TE_name, -->
+<!--     .by_group = TRUE -->
+<!--   ) %>% -->
+<!--   mutate( -->
+<!--     TE_order = row_number() -->
+<!--   ) %>% -->
+<!--   ungroup() -->
+
+
+<!-- TE_alignment_blocks_pct <- TE_alignment_blocks %>% -->
+<!--   dplyr::select( -->
+<!--     -any_of(c("TE_order", "aligned_width")) -->
+<!--   ) %>% -->
+<!--   left_join( -->
+<!--     TE_plot_order_percentTE %>% -->
+<!--       dplyr::select( -->
+<!--         family, TE_name, TE_order, aligned_width -->
+<!--       ), -->
+<!--     by = c("family", "TE_name"), -->
+<!--     relationship = "many-to-one" -->
+<!--   ) -->
+
+<!-- TE_fimo_mapped_blocks_pct <- TE_fimo_mapped_blocks %>% -->
+<!--   dplyr::select(-any_of(c("TE_order", "cluster"))) %>% -->
+<!--   left_join( -->
+<!--     TE_plot_order_percentTE %>% -->
+<!--       dplyr::select( -->
+<!--         family, TE_name, cluster, TE_order -->
+<!--       ), -->
+<!--     by = c("family", "TE_name"), -->
+<!--     relationship = "many-to-one" -->
+<!--   ) -->
+
+<!-- TE_consensus_tracks <- TE_plot_order_percentTE %>% -->
+<!--   group_by(family, cluster) %>% -->
+<!--   summarise( -->
+<!--     consensus_y = max(TE_order) + 2, -->
+<!--     .groups = "drop" -->
+<!--   ) %>% -->
+<!--   left_join( -->
+<!--     TE_consensus_lengths, -->
+<!--     by = "family" -->
+<!--   ) %>% -->
+<!--   mutate( -->
+<!--     consensus_start = 1, -->
+<!--     consensus_end = consensus_length -->
+<!--   ) -->
+
+<!-- TE_consensus_motif_tracks <- TE_consensus_tracks %>% -->
+<!--   inner_join( -->
+<!--     consensus_p53_canonical %>% -->
+<!--       dplyr::rename(family = TE_name), -->
+<!--     by = "family", -->
+<!--     relationship = "many-to-many" -->
+<!--   ) -->
+
+<!-- ``` -->
+
+
+<!-- ```{r Figure 4G plot, fig.height=12} -->
+
+<!-- p53_mapping_colors <- c( -->
+<!--   "Fully aligned - no gap" = "black", -->
+<!--   "Fully aligned - with gap" = "darkorange2", -->
+<!--   "Partially mapped" = "purple3" -->
+<!-- ) -->
+<!-- TE_alignment_plot_per <- ggplot() + -->
+
+<!--   # Individual TE alignment blocks -->
+<!--   geom_segment( -->
+<!--     data = TE_alignment_blocks_pct, -->
+<!--     aes( -->
+<!--       x = consensus_start - 0.5, -->
+<!--       xend = consensus_end + 0.5, -->
+<!--       y = TE_order, -->
+<!--       yend = TE_order, -->
+<!--       color = cluster -->
+<!--     ), -->
+<!--     linewidth = 0.8, -->
+<!--     lineend = "butt" -->
+<!--   ) + -->
+
+<!--   scale_color_manual( -->
+<!--     values = cluster_colors, -->
+<!--     name = "Cluster" -->
+<!--   ) + -->
+
+<!--   # Introduce a separate color scale for p53 -->
+<!--   ggnewscale::new_scale_color() + -->
+
+<!--   # FIMO-predicted p53 half-sites -->
+<!--   geom_segment( -->
+<!--     data = TE_fimo_mapped_blocks_pct, -->
+<!--     aes( -->
+<!--       x = consensus_start - 0.5, -->
+<!--       xend = consensus_end + 0.5, -->
+<!--       y = TE_order, -->
+<!--       yend = TE_order, -->
+<!--       color = mapping_status -->
+<!--     ), -->
+<!--     linewidth = 1.5, -->
+<!--     lineend = "butt" -->
+<!--   ) + -->
+
+<!--   scale_color_manual( -->
+<!--     values = p53_mapping_colors, -->
+<!--     name = "p53 half-site mapping" -->
+<!--   ) + -->
+
+<!--   # Consensus backbone -->
+<!--   geom_segment( -->
+<!--     data = TE_consensus_tracks, -->
+<!--     aes( -->
+<!--       x = consensus_start - 0.5, -->
+<!--       xend = consensus_end + 0.5, -->
+<!--       y = consensus_y, -->
+<!--       yend = consensus_y -->
+<!--     ), -->
+<!--     linewidth = 1.8, -->
+<!--     color = "black", -->
+<!--     lineend = "butt" -->
+<!--   ) + -->
+
+<!--   # Canonical p53 half-sites in consensus -->
+<!--   geom_segment( -->
+<!--     data = TE_consensus_motif_tracks, -->
+<!--     aes( -->
+<!--       x = start - 0.5, -->
+<!--       xend = end + 0.5, -->
+<!--       y = consensus_y, -->
+<!--       yend = consensus_y -->
+<!--     ), -->
+<!--     linewidth = 2.5, -->
+<!--     color = "goldenrod2", -->
+<!--     lineend = "butt" -->
+<!--   ) + -->
+
+<!--   facet_grid( -->
+<!--     cluster ~ family, -->
+<!--     scales = "free_y", -->
+<!--     space = "free_y" -->
+<!--   ) + -->
+
+<!--   scale_y_reverse() + -->
+
+<!--   labs( -->
+<!--     x = "Consensus position (bp)", -->
+<!--     y = "TE copies" -->
+<!--   ) + -->
+
+<!--   theme_classic() + -->
+
+<!--   theme( -->
+<!--     axis.text.y = element_blank(), -->
+<!--     axis.ticks.y = element_blank(), -->
+<!--     strip.background = element_blank(), -->
+<!--     strip.text = element_text(face = "bold"), -->
+<!--     legend.position = "bottom", -->
+<!--     legend.box = "vertical" -->
+<!--   ) -->
+
+<!-- TE_alignment_plot_per -->
+<!-- ``` -->
+
+
+
+### Figure 4H:
+
+
+```{r}
+hotspots <- bind_rows(
+   tibble(family  = "LTR10E",
+         hotspot = c("Region_150", "Region_200", "Region_400"),
+         start   = c(150, 200, 370),
+         end     = c(175, 250, 440)),
+  tibble(family  = "MER61E",
+         hotspot = c("Site_115", "Site_126", "Site_177"),
+         start   = c(115, 126, 177),
+         end     = c(124, 135, 186))
+)
+
+hotspot_hits <- TE_fimo_mapped %>%
+  mutate(motif_ID = row_number()) %>%
+  dplyr::select(family, TE_name, motif_ID, consensus_positions) %>%
+  tidyr::unnest_longer(consensus_positions, values_to = "consensus_position") %>%
+  filter(!is.na(consensus_position)) %>%
+  inner_join(hotspots, by = "family", relationship = "many-to-many") %>%
+  filter(dplyr::between(consensus_position, start, end)) %>%
+  distinct(family, TE_name, hotspot, start)
+
+
+hotspot_combo <- TE_lengths %>%
+  distinct(family, TE_name) %>%
+  left_join(TE_cluster_df, by = c("family", "TE_name"), relationship = "many-to-one") %>%
+  mutate(Response = factor(if_else(cluster %in% "Transient", "Transient", "Non-transient"),
+                           levels = c("Transient", "Non-transient"))) %>%
+  left_join(
+    hotspot_hits %>%
+      group_by(family, TE_name) %>%
+      summarise(pattern = paste(sub("^(Region|Site)_", "", hotspot[order(start)]),
+                                collapse = " + "),
+                n_sites = n(), .groups = "drop"),
+    by = c("family", "TE_name")
+  ) %>%
+  mutate(pattern = tidyr::replace_na(pattern, "None"),
+         n_sites = tidyr::replace_na(n_sites, 0L))
+
+pattern_levels <- hotspot_combo %>%
+  distinct(pattern, n_sites) %>%
+  arrange(n_sites, pattern) %>%
+  pull(pattern)
+
+hotspot_combo_sum <- hotspot_combo %>%
+  mutate(pattern = factor(pattern, levels = pattern_levels)) %>%
+  count(family, Response, pattern, name = "n_TE") %>%
+  group_by(family, Response) %>%
+  mutate(proportion = n_TE / sum(n_TE)) %>%
+  ungroup()
+
+
+plot_hotspot_combo <- function(fam) {
+  hotspot_combo_sum %>%
+    filter(family == fam) %>%
+    ggplot(aes(Response, proportion, fill = pattern)) +
+    geom_col(width = 0.7, color = "black") +
+    # geom_text(aes(label = if_else(proportion >= 0.03,
+    #                               scales::percent(proportion, accuracy = 0.1), "")),
+    #           position = position_stack(vjust = 0.5), size = 3) +
+    scale_y_continuous(labels = scales::percent) +
+    labs(x = NULL, y = paste("Proportion of", fam, "copies"),
+         fill = "p53 half-site hotspots",
+         title = paste(fam, "p53 half-site architecture")) +
+    theme_classic()
+}
+
+plot_hotspot_combo("LTR10E")
+plot_hotspot_combo("MER61E")
+
+
+
+```
+
+```{r}
+hotspot_pct <- hotspot_combo %>%
+  distinct(family, TE_name, Response) %>%
+  inner_join(dplyr::select(hotspots, family, hotspot),
+             by = "family", relationship = "many-to-many") %>%
+  left_join(hotspot_hits %>% distinct(family, TE_name, hotspot) %>% mutate(has_site = TRUE),
+            by = c("family", "TE_name", "hotspot")) %>%
+  mutate(has_site = coalesce(has_site, FALSE))
+
+# Percent of copies with a half-site, overall and by Response
+hotspot_pct_sum <- bind_rows(
+  hotspot_pct,
+  mutate(hotspot_pct, Response = factor("All copies"))
+) %>%
+  group_by(family, hotspot, Response) %>%
+  summarise(n_copies    = dplyr::n(),
+            n_with_site = sum(has_site),
+            percent     = 100 * n_with_site / n_copies,
+            .groups = "drop")
+
+# Transient vs Non-transient test per hotspot
+hotspot_tests <- hotspot_pct %>%
+  group_by(family, hotspot) %>%
+  summarise(p = fisher.test(table(Response, factor(has_site, levels = c(FALSE, TRUE))))$p.value,
+            .groups = "drop") %>%
+  mutate(FDR = p.adjust(p, method = "BH"))
+
+hotspot_pct_sum
+hotspot_tests
+```
+
+```{r}
+hotspot_pct_sum %>%
+  filter(Response != "All copies") %>%
+  ggplot(aes(hotspot, percent, fill = Response)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7, color = "black") +
+  geom_text(aes(label = paste0(round(percent, 1), "%\n(n=", n_with_site, ")")),
+            position = position_dodge(width = 0.8), vjust = -0.2, size = 3) +
+  facet_wrap(~ family, scales = "free_x") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = NULL, y = "% of copies with a p53 half-site", fill = NULL) +
+  theme_classic()
+```
+
+```{r}
+threshold <- 3   # percent of copies
+
+n_copies <- TE_lengths %>%
+  distinct(family, TE_name) %>%
+  count(family, name = "n_copies")
+
+# Percent of copies with a mapped half-site (partial or whole) at each consensus position
+pos_cov <- TE_consensus_lengths %>%
+  group_by(family) %>%
+  reframe(consensus_position = seq_len(consensus_length)) %>%
+  left_join(
+    TE_fimo_mapped %>%
+      dplyr::select(family, TE_name, consensus_positions) %>%
+      tidyr::unnest_longer(consensus_positions, values_to = "consensus_position") %>%
+      filter(!is.na(consensus_position)) %>%
+      distinct(family, TE_name, consensus_position) %>%
+      count(family, consensus_position, name = "n_with_motif"),
+    by = c("family", "consensus_position")
+  ) %>%
+  left_join(n_copies, by = "family") %>%
+  mutate(n_with_motif = tidyr::replace_na(n_with_motif, 0L),
+         percent = 100 * n_with_motif / n_copies)
+
+# Contiguous stretches above the threshold
+regions_5pct <- pos_cov %>%
+  mutate(above = percent > threshold) %>%
+  group_by(family) %>%
+  mutate(run = cumsum(above != dplyr::lag(above, default = FALSE))) %>%
+  filter(above) %>%
+  group_by(family, run) %>%
+  summarise(start = min(consensus_position),
+            end = max(consensus_position),
+            peak_percent = max(percent),
+            .groups = "drop")
+
+regions_5pct
+```
+
+```{r}
+peak_windows <- pos_cov %>%
+  filter(family == "LTR10E") %>%
+  mutate(above = percent > threshold,
+         run = cumsum(above != dplyr::lag(above, default = FALSE))) %>%
+  filter(above) %>%
+  group_by(run) %>%
+  summarise(start = min(consensus_position),
+            end = max(consensus_position),
+            peak = max(percent),
+            peak_pos = consensus_position[which.max(percent)],
+            .groups = "drop")
+peak_windows
+```
+
