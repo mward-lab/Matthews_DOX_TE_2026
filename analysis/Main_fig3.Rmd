@@ -1,0 +1,486 @@
+---
+title: "Main_fig3"
+author: "Renee Matthews"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+	echo = TRUE,
+	message = FALSE,
+	warning = FALSE,
+	dev = c("png","pdf")
+)
+```
+
+```{css, echo=FALSE}
+pre {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+pre[class] {
+  max-height: 200px;
+}
+```
+
+
+```{r library entries}
+library(tidyverse)
+library(GenomicRanges)
+library(plyranges)
+library(genomation)
+library(readr)
+library(rtracklayer)
+library(stringr)
+library(ggrepel)
+library(DT)
+library(ComplexHeatmap)
+library(circlize)
+library(ggalluvial)
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+library(edgeR)
+library(RColorBrewer)
+library(ggVennDiagram)
+library(ChIPseeker)
+```
+
+
+```{r loading data}
+ 
+DOX_24_ATAC <- readRDS("data/Other_paper_data/Matthews_2025_DOX_24h_ATAC.RDS")
+
+DOX_24_DAR_gr <- DOX_24_ATAC %>% 
+  dplyr::filter(adj.P.Val<0.05) %>% 
+  dplyr::select(peak) %>% 
+  separate(peak, into = c("seqnames","start","stop"),remove = FALSE) %>% 
+  mutate(start=as.numeric(start),
+         stop=as.numeric(stop)) %>% 
+  as_granges(seqnames = seqnames,
+             start=start,
+             end=stop,
+             strand="*")
+DOX_24_CAR_gr <- DOX_24_ATAC %>% 
+  dplyr::filter(adj.P.Val>0.05) %>% 
+  dplyr::select(peak) %>% 
+  separate(peak, into = c("seqnames","start","stop"),remove = FALSE) %>% 
+  mutate(start=as.numeric(start),
+         stop=as.numeric(stop)) %>% 
+  as_granges(seqnames = seqnames,
+             start=start,
+             end=stop,
+             strand="*")
+mcols(DOX_24_CAR_gr)$name <- mcols(DOX_24_CAR_gr)$peak
+mcols(DOX_24_DAR_gr)$name <- mcols(DOX_24_DAR_gr)$peak
+
+H3K27ac_summit_gr <- readRDS("data/RDS_files/H3K27ac_complete_summit_gr.RDS")
+ H3K27ac_summit_gr_ext <- resize(H3K27ac_summit_gr, width(H3K27ac_summit_gr)+400, fix = "center")
+
+peakAnnoList_H3K27ac <- readRDS("data/motif_lists/H3K27ac_annotated_peaks.RDS")
+
+H3K27ac_lookup <- imap_dfr(peakAnnoList_H3K27ac[1:3], ~
+  tibble(Peakid = .x@anno$Peakid, cluster = .y)
+)
+
+H3K27ac_sets_gr <- lapply(peakAnnoList_H3K27ac, function(df) {
+  as_granges(df)
+})
+
+##assigning Peakid as name of summit region
+ mcols(H3K27ac_summit_gr)$name <- mcols(H3K27ac_summit_gr)$Peakid
+ 
+
+
+
+```
+
+```{r CAR hits}
+
+CAR_H3K27ac_hits <- findOverlaps(H3K27ac_sets_gr$all_H3K27ac, DOX_24_CAR_gr, ignore.strand = TRUE)
+H3K27ac_CAR_overlap <- tibble(
+  hit_id = queryHits(CAR_H3K27ac_hits),
+  ROI_ID=mcols(H3K27ac_sets_gr$all_H3K27ac)$Peakid[queryHits((CAR_H3K27ac_hits))],
+  cluster   = mcols(H3K27ac_sets_gr$all_H3K27ac)$cluster[queryHits(CAR_H3K27ac_hits)],
+  CAR_ROI   = mcols(DOX_24_CAR_gr)$peak[subjectHits(CAR_H3K27ac_hits)])
+
+H3K27ac_CAR_peakid <- H3K27ac_CAR_overlap %>% 
+  group_by(ROI_ID) %>% 
+  distinct(ROI_ID)
+
+```
+
+
+
+```{r DAR hits}
+DAR_H3K27ac_hits <- findOverlaps(H3K27ac_sets_gr$all_H3K27ac, DOX_24_DAR_gr, ignore.strand = TRUE)
+H3K27ac_DAR_overlap <- tibble(
+  hit_id = queryHits(DAR_H3K27ac_hits),
+  ROI_ID=mcols(H3K27ac_sets_gr$all_H3K27ac)$Peakid[queryHits((DAR_H3K27ac_hits))],
+  cluster   = mcols(H3K27ac_sets_gr$all_H3K27ac)$cluster[queryHits(DAR_H3K27ac_hits)],
+  DAR_ROI   = mcols(DOX_24_DAR_gr)$peak[subjectHits(DAR_H3K27ac_hits)])
+
+H3K27ac_DAR_peakid <- H3K27ac_DAR_overlap %>% 
+  group_by(ROI_ID) %>% 
+  distinct(ROI_ID) 
+
+
+
+```
+  
+  
+### Figure 3A:
+
+
+```{r}
+
+joint_H3K27ac <- intersect(H3K27ac_DAR_peakid$ROI_ID, H3K27ac_CAR_peakid$ROI_ID)
+
+
+prop_ATAC_df <- peakAnnoList_H3K27ac$all_H3K27ac %>%
+  as.data.frame() %>% 
+  dplyr::select(Peakid) %>% 
+  left_join(H3K27ac_lookup) %>% 
+  mutate(cluster = if_else(is.na(cluster), "NA", cluster)) %>% 
+  mutate(
+    ATAC_type = case_when(Peakid %in% joint_H3K27ac ~ "joint",
+      Peakid %in% H3K27ac_CAR_peakid$ROI_ID ~ "CAR",
+      Peakid %in% H3K27ac_DAR_peakid$ROI_ID ~ "DAR",
+      TRUE ~ "not_atac"
+    ),
+    cluster = dplyr::recode(cluster,
+  "Set_1"        = "Constitutive",
+  "Set_2"        = "Sustained response",
+  "Set_3"        = "Transient response",
+  "not_assigned" = "Non-assigned",
+  "NA"           = "Non-assigned")) %>% 
+  count(cluster, ATAC_type, name = "n") %>%
+  group_by(cluster) %>%
+  mutate(
+    percent = n / sum(n) * 100
+  ) %>%
+  ungroup() %>% mutate(cluster = factor(cluster, levels= c("Non-assigned","Constitutive","Transient response","Sustained response")))
+
+ggplot(prop_ATAC_df, aes(x = cluster, y = percent, fill = ATAC_type)) +
+  geom_col() +
+  scale_y_continuous(labels = scales::percent_format(scale = 1)) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", percent)),
+    position = position_stack(vjust = 0.5),
+    size = 3
+  ) +
+  labs(y = "Proportion")+
+  theme_bw()+
+  ggtitle("Proportion of CARs and DARs in each H3K27ac set")
+  
+  
+
+
+
+
+```
+Complete code used in analysis will be found on [this webpage.](https://reneeisnowhere.github.io/DXR_continue/ATAC_integration_data1.html)
+
+
+
+### Figure 3B:
+
+```{r fisher repname test}
+test_pair_TE_repName <- function(df_long, rep_name, cluster1, cluster2) {
+  
+  # Subset for the specific repName
+  sub_df <- df_long %>%
+    filter(repName == rep_name) %>%
+    complete(
+      cluster = c(cluster1, cluster2),
+      status  = c("TE", "not_TE"),
+      fill = list(count = 0)
+    )
+  
+  # fixed order of statuses
+  status_levels <- c("TE", "not_TE")
+  
+  # make sure both statuses exist
+  statuses <- unique(sub_df$status)
+  if(length(statuses) != 2) {
+    sub_df <- sub_df %>%
+      complete(cluster, status, fill = list(count = 0))
+    statuses <- unique(sub_df$status)
+  }
+  
+  # counts for cluster1
+  c1_counts <- sub_df %>%
+    filter(cluster == cluster1) %>%
+    arrange(factor(status, levels = status_levels)) %>%
+    pull(count)
+  
+  # counts for cluster2
+  c2_counts <- sub_df %>%
+    filter(cluster == cluster2) %>%
+    arrange(factor(status, levels = status_levels)) %>%
+    pull(count)
+  
+  # 2x2 matrix for Fisher test
+  mat <- matrix(
+    c(c2_counts, c1_counts),
+    nrow = 2,
+    byrow = TRUE,
+    dimnames = list(
+      cluster = c(cluster2, cluster1),
+      category = status_levels
+    )
+  )
+  
+  ft <- tryCatch(
+    fisher.test(mat, workspace = 2e8),
+    error = function(e) fisher.test(mat, simulate.p.value = TRUE, B = 1e5)
+  )
+  
+  tibble(
+    repName     = rep_name,
+    comparison  = paste(cluster2, "vs", cluster1),
+    odds_ratio  = ft$estimate,
+    lower_CI    = ft$conf.int[1],
+    upper_CI    = ft$conf.int[2],
+    p_value     = ft$p.value
+  )
+}
+
+```
+
+```{r Fig3Benrichment plot}
+repeatmasker_clean <- readRDS("data/RDS_files/repeatmasker_clean.RDS")
+
+sat_lowc_simrpt_repNames <- readRDS("data/RDS_files/sat_lowc_simrpt_repNames.RDS")
+repeatmasker_clean <- repeatmasker_clean %>%  mutate(RM_id=paste0(genoName,":",start,"-",end,":",id))
+rmskr_std_gr <- GRanges(
+  seqnames = repeatmasker_clean$genoName,
+  ranges   = IRanges(
+  start = repeatmasker_clean$start,
+  end   = repeatmasker_clean$end),
+  strand   = repeatmasker_clean$strand,
+  repName   = repeatmasker_clean$repName,
+  repClass  = repeatmasker_clean$repClass,
+  repFamily = repeatmasker_clean$repFamily,
+  swScore   = repeatmasker_clean$swScore,
+  milliDiv  = repeatmasker_clean$milliDiv,
+  milliDel  = repeatmasker_clean$milliDel,
+  milliIns  = repeatmasker_clean$milliIns,
+  id        = repeatmasker_clean$RM_id)
+
+mcols(DOX_24_CAR_gr)$cluster_type <- "CAR"
+mcols(DOX_24_DAR_gr)$cluster_type <- "DAR"
+ATAC_gr <- c(DOX_24_DAR_gr,DOX_24_CAR_gr)
+
+
+  
+   # 1️⃣ find overlaps
+  hits <- findOverlaps(ATAC_gr, rmskr_std_gr)
+  
+  if (length(hits) == 0) {
+  ATAC_range_ols <- tibble()
+} else {
+
+  ATAC_range_ols <- tibble(
+    Peakid     = ATAC_gr$peak[queryHits(hits)],
+    seqnames   = as.character(seqnames(ATAC_gr))[queryHits(hits)],
+    cluster = ATAC_gr$cluster_type[queryHits(hits)],
+    repName   = rmskr_std_gr$repName[subjectHits(hits)],
+    repFamily = rmskr_std_gr$repFamily[subjectHits(hits)],
+    repClass  = rmskr_std_gr$repClass[subjectHits(hits)],
+    milliDiv  = rmskr_std_gr$milliDiv[subjectHits(hits)],
+    milliDel  = rmskr_std_gr$milliDel[subjectHits(hits)],
+    milliIns  = rmskr_std_gr$milliIns[subjectHits(hits)],
+    ID  = rmskr_std_gr$id[subjectHits(hits)]
+  )
+}
+  
+comparisons <- tibble(
+  cluster2 = c("DAR"),
+  cluster1 = c("CAR")
+)
+
+
+repName_counts <- ATAC_range_ols %>%
+   dplyr::filter(!repName %in% sat_lowc_simrpt_repNames) %>% 
+  count(cluster, repName, name = "count") %>%
+  mutate(status = "TE")
+
+total_cluster_counts <- tibble(
+  cluster = mcols(ATAC_gr)$cluster_type
+) %>% count(cluster, name = "total")
+
+not_repName_counts <- repName_counts %>%
+  left_join(total_cluster_counts, by = "cluster") %>%
+  mutate(count = total - count,
+         status = "not_TE") %>%
+  dplyr::select(cluster, repName, status, count)
+
+repName_df_long <- bind_rows(repName_counts %>%
+                            dplyr::select(cluster, repName, status, count),
+                          not_repName_counts) %>% 
+  filter(!is.na(cluster))
+
+repName_totals <- repName_df_long %>%
+  filter(status == "TE") %>%
+  group_by(repName) %>%
+  summarize(total_TE = sum(count), .groups = "drop")
+
+repName_df_long <- repName_df_long %>%
+  filter(!is.na(repName)) %>%                      # remove NA repNames
+  group_by(repName) %>%
+  filter(sum(count[status == "TE"]) >= 10) %>%    # keep only sufficiently abundant TEs
+  ungroup()
+
+repName_results <- comparisons %>%
+  mutate(results = map2(cluster2, cluster1, function(c2, c1) {
+
+      repName_df_long %>%
+        distinct(repName) %>%
+        pull() %>%
+        map_dfr(function(te) {
+          test_pair_TE_repName(
+            repName_df_long,
+            rep_name  = te,
+            cluster1 = c1,
+            cluster2 = c2
+          )
+        })
+
+    })
+  ) %>%
+  unnest(results) %>%
+  mutate(FDR = p.adjust(p_value, method = "BH"))
+
+repName_results_final <- repName_results %>% 
+  dplyr::filter(!repName %in% sat_lowc_simrpt_repNames) 
+
+repName_results_final %>% 
+  dplyr::filter(odds_ratio>1) %>% 
+  ggplot(., aes(x = (odds_ratio), y = -log10(FDR),label = repName)) +
+  geom_point( size = 3) +
+  geom_text_repel(data = subset(repName_results, FDR < 0.01 & odds_ratio >1),
+    size = 3,
+    force = 3,
+    box.padding = 0.6,
+    point.padding = 0.4,
+    max.overlaps = Inf,
+    segment.color = "grey50",
+    segment.size = 0.3
+  ) +
+  # geom_text_repel(size=3, max.overlaps = Inf)+
+  # geom_hline(yintercept = -log10(0.05), linetype = "dashed") +
+  geom_hline(yintercept = -log10(0.01), linetype = "dotted") +
+  labs(
+    x = "(Odds Ratio)",
+    y = "-log10(FDR)",
+    title = "Sub-family enrichment in ATAC DAR v CAR ATAC regions"
+  ) +
+  theme_bw() 
+```
+
+
+
+### Figure 3C:
+
+
+```{r}
+
+H3K27ac_toplist <- readRDS("data/DER_data/H3K27ac_toplist.RDS")
+
+H3K27ac_toptable_list <- bind_rows(H3K27ac_toplist, .id = "group")
+
+ H3K27ac_ext200_anno <- readRDS("data/TE_annotation/annotated_H3K27ac_ext200_TE_overlaps.RDS")
+```
+
+```{r}
+H3K27ac_MER61E_LFC <-H3K27ac_ext200_anno %>% 
+  separate_longer_delim(cols=c(repClass,repFamily,repName,repID), delim = ";") %>% 
+  dplyr::filter(repName=="MER61E") %>% 
+  dplyr::select(Peakid,repID) %>% 
+  dplyr::rename("H3K27ac_peakid"=Peakid) %>% 
+  left_join((H3K27ac_toplist$H3K27ac_24T %>% dplyr::select(genes,logFC)), by=c("H3K27ac_peakid"="genes")) %>% 
+  dplyr::rename("H3K27ac_LFC"=logFC)
+
+
+ATAC_MER61E_LFC <- ATAC_range_ols %>% 
+  dplyr::filter(repName=="MER61E") %>% 
+  group_by(ID) %>% 
+  dplyr::select(Peakid,ID) %>% 
+  dplyr::rename("ATAC_peakid"=Peakid,"repID"=ID) %>% 
+  left_join((DOX_24_ATAC %>% dplyr::select(peak,logFC)), by=c("ATAC_peakid"="peak")) %>% 
+  dplyr::rename("ATAC_24_LFC"=logFC)
+
+### Joining by repID
+
+Joined_df <- H3K27ac_MER61E_LFC %>% 
+  left_join(ATAC_MER61E_LFC) 
+
+fit_lm <- lm(ATAC_24_LFC~H3K27ac_LFC, data=Joined_df)
+
+r2 <- summary(fit_lm)$r.squared
+p <- summary(fit_lm)$coefficients["H3K27ac_LFC", "Pr(>|t|)"]
+
+  ggplot(Joined_df,aes(x=H3K27ac_LFC,y=ATAC_24_LFC))+
+  geom_point()+
+  geom_smooth(method="lm")+
+  #  ggpubr::stat_cor(
+  #   method = "spearman",
+  #   aes(label = paste(..rr.label.., ..p.label.., sep = "~`,`~"))
+  # )
+    annotate("text",x = Inf, y = Inf,
+             hjust = 1.1, 
+             vjust = 1.2,
+             label = paste0("R² = ", round(r2, 3),
+      "\np = ", signif(p, 3)))+
+    theme_bw()+
+    ggtitle("Scatterplot with linear model fit \n of regions overlapping the same MER61Es")+
+    labs(x="H3K27ac tx+0 log fold change DOX vs VEH",
+         y="ATAC 24 hour log fold change DOX vs VEH")
+```
+
+
+```{r}
+H3K27ac_LTR10E_LFC <-H3K27ac_ext200_anno %>% 
+  separate_longer_delim(cols=c(repClass,repFamily,repName,repID), delim = ";") %>% 
+  dplyr::filter(repName=="LTR10E") %>% 
+  dplyr::select(Peakid,repID) %>% 
+  dplyr::rename("H3K27ac_peakid"=Peakid) %>% 
+  left_join((H3K27ac_toplist$H3K27ac_24T %>% dplyr::select(genes,logFC)), by=c("H3K27ac_peakid"="genes")) %>% 
+  dplyr::rename("H3K27ac_LFC"=logFC)
+
+
+ATAC_LTR10E_LFC <- ATAC_range_ols %>% 
+  dplyr::filter(repName=="LTR10E") %>% 
+  group_by(ID) %>% 
+  dplyr::select(Peakid,ID) %>% 
+  dplyr::rename("ATAC_peakid"=Peakid,"repID"=ID) %>% 
+  left_join((DOX_24_ATAC %>% dplyr::select(peak,logFC)), by=c("ATAC_peakid"="peak")) %>% 
+  dplyr::rename("ATAC_24_LFC"=logFC)
+
+### Joining by repID
+
+Joined_df_ltr10e <- H3K27ac_LTR10E_LFC %>% 
+  left_join(ATAC_LTR10E_LFC) 
+
+fit_lm_ltr10e <- lm(ATAC_24_LFC~H3K27ac_LFC, data=Joined_df_ltr10e)
+
+r2_ltr10e <- summary(fit_lm_ltr10e)$r.squared
+p_ltr10e <- summary(fit_lm_ltr10e)$coefficients["H3K27ac_LFC", "Pr(>|t|)"]
+
+  ggplot(Joined_df_ltr10e,aes(x=H3K27ac_LFC,y=ATAC_24_LFC))+
+  geom_point()+
+  geom_smooth(method="lm")+
+  annotate("text",x = Inf, y = Inf,
+             hjust = 1.1, 
+             vjust = 1.2,
+             label = paste0("R² = ", round(r2_ltr10e, 3),
+      "\np = ", signif(p_ltr10e, 3)))+
+    theme_bw()+
+    ggtitle("Scatterplot with linear model fit \nof regions overlapping the same LTR10Es")+
+    labs(x="H3K27ac tx+0 log fold change DOX vs VEH",
+         y="ATAC 24 hour log fold change DOX vs VEH")
+
+```
+
