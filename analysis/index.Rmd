@@ -8,6 +8,52 @@ editor_options:
   chunk_output_type: console
 ---
 
+## DNA damage induces transient chromatin remodeling at primate endogenous retroviral elements in human cardiomyocytes
+
+E. Renee Matthews^1^, Raodatullah O. Abodunrin^1^, Emma. M. Pfortmiller^2^, Omar D. Johnson^3,4^, John D. Hurley^3^, Steven Yu^4^, José A. Gutiérrez^1^, Alyssa R. Bogar^1^, Michelle C. Ward^1^
+
+1-Department of Biochemistry and Molecular Biology, University of Texas Medical Branch, Galveston, Texas, 77555, USA
+2-Pharmacology and Toxicology Graduate Program, University of Texas Medical Branch, Galveston, Texas, 77555, USA
+3-Biochemistry, Cellular and Molecular Biology Graduate Program, University of Texas Medical Branch, Galveston, Texas, 77555, USA
+4-John Sealy School of Medicine, University of Texas Medical Branch, Galveston, Texas, 77555, USA
+
+######                                        Correspondence should be addressed to M.C.W (miward@utmb.edu)
+
+
+### Figure 1
+[DNA damage induces chromatin changes.](https://reneeisnowhere.github.io/DXR_continue/Main_fig1.html)
+
+### Figure 2
+[MER61E and LTR10E ERV1 elements are enriched in Transient response regions.](https://reneeisnowhere.github.io/DXR_continue/Main_fig2.html)
+
+### Figure 3
+[Transiently responsive MER61E and LTR10E elements associate with increased chromatin accessibility.](https://reneeisnowhere.github.io/DXR_continue/Main_fig3.html) 
+
+### Figure 4
+[Transiently-responsive MER61E and LTR10E elements are enriched for p53 motifs.](https://reneeisnowhere.github.io/DXR_continue/Main_fig4.html) 
+
+### Figure 5
+
+[MER61E and LTR10E are de-repressed in response to DNA damage.](https://reneeisnowhere.github.io/DXR_continue/Main_fig5.html)
+
+
+
+#### Supplementary Figures
+
+
+
+
+
+
+
+analysis/Main_fig1.Rmd
+
+
+
+-----------------------------------------------------------------------------------------------------
+
+## Previous analysis
+
 ### QC and peak analysis
 
 [Cut and Tag QC](https://reneeisnowhere.github.io/DXR_continue/multiQC_cut_tag.html)
