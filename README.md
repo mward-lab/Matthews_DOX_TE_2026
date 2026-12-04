@@ -25,7 +25,7 @@ The website was generated using [workflowr](https://github.com/workflowr/workflo
 | Source repository | https://github.com/mward-lab/Matthews_DOX_TE_2026/ |
 | Analysis website | https://mward-lab.github.io/Matthews_DOX_TE_2026/ |
 
-Genomic coordinate-based analyses use the human reference genome GRCh38 (hg38). [FILL IN: genome/annotation versions, e.g. GENCODE release, RepeatMasker/Dfam version.]
+Genomic coordinate-based analyses use the human reference genome GRCh38 (hg38).
 
 ## Experimental design
 
@@ -56,7 +56,7 @@ H3K27ac_Ind1_DOX_TxPlus24_FINAL_peaks.narrowPeak
 H3K27me3_VEH_TxPlus0_group.bw              # group-level bigWig tracks
 ```
 
-Original sequencing-core library IDs (`MCW_CT_ROA_*`) are linked to the sample metadata and are in `data/sample_info.tsv`. 5FU-treated libraries were not part of this study / not deposited.
+Original sequencing-core library IDs (`MCW_CT_ROA_*`) are linked to the sample metadata and are in `data/sample_info.tsv`. 5FU-treated libraries were not deposited.
 
 ## Computational analyses
 
@@ -109,7 +109,7 @@ Additional exploratory analyses and intermediate analytical steps are available 
 
 ## Scripts run on TACC (`code/tacc/`)
 
-Read processing, peak calling, and file preparation for GEO were run on TACC. The scripts are provided for transparency; they contain placeholders (`YOUR_ALLOCATION`, `/path/to/...`) that must be edited before use.  Please also note that Steven Yu did the final processing.  The alignment, cut-adapt, fastqc,sorting and filtering scritps listed below were only used on the initail subset of data.
+Read processing, peak calling, and file preparation for GEO were run on TACC. Final processing of all samples was performed by Steven Yu and are availible upon request. The scripts below for alignment, adapter trimming, FastQC, sorting, and filtering were used on the initial subset only. The scripts are provided for transparency; they contain placeholders (`YOUR_ALLOCATION`, `/path/to/...`) that must be edited before use.  
 
 | Script | Purpose |
 |---|---|
@@ -130,9 +130,10 @@ Read processing, peak calling, and file preparation for GEO were run on TACC. Th
 | `md5.sh` | Computes MD5 checksums for the files deposited at GEO |
 
 
-For transperancy,  the files below are those used to process and generate ChromHMM analysis and Transcription factor motif analysis using memesuite tools.
+For transparency,  the files below are those used to process and generate ChromHMM analysis and Transcription factor motif analysis using memesuite tools.
 
 | Script | Use |
+|---|---|
 |makecellmark.slurm |	Generate the ChromHMM cell-mark input table linking experimental conditions, histone modifications, and input files.|
 |make_cellfile_custom.slurm |	Generate a customized ChromHMM cell-mark input table.|
 |Binarization.slurm	 | Binarize histone modification BAM files using ChromHMM BinarizeBam with 200 bp genomic bins.|
@@ -162,7 +163,7 @@ For transperancy,  the files below are those used to process and generate ChromH
 |H3K9me3_enrich_600.slurm|	Perform H3K9me3 motif enrichment analysis using 600 bp sequences. |
 
 
-Software and versions used on TACC: Deeptools 3.5.5, MEMEsuite tools 5.5.8; Samtools 1.9, bowtie2 2.5.4, module GATK4 on tacc, MACS3 3.1.0
+Software and versions used on TACC: Deeptools 3.5.5, MEMEsuite tools 5.5.8; Samtools 1.9, bowtie2 2.5.4, module GATK4 4.1 on tacc, MACS3 3.1.0.
 
 ## Software
 
