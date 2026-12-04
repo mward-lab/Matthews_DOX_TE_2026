@@ -216,7 +216,7 @@ Basics of supplemental data in the context of H3K27ac data first.
 ```{r SF1, fig.width=8}
 H3K27acfrag_summary_file %>% 
   pivot_longer(cols=c(all_fragments:unique_noM_dedup), names_to = "type", values_to = "frag_counts") %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
   ggplot(., aes(x=type, y=frag_counts))+
   geom_boxplot(aes(fill=Treatment))+
@@ -256,7 +256,7 @@ annotated_combo_df <- combined_df %>%
 annotated_combo_df <- annotated_combo_df[(!annotated_combo_df$Treatment %in% "5FU"),]
 
 annotated_combo_df %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
   mutate(sample_name=paste0(Individual,"_",Treatment,"_",Timepoint),
          trt_time=paste0(Treatment,"_",Timepoint),
@@ -310,7 +310,7 @@ profile_long <- sample_rows %>%
     sample_id = sub("_noM_final$", "", sample)) %>% 
   left_join(sampleinfo, by=c("sample_id"="Library ID")) %>% 
   mutate(group=paste0(Treatment,"_",Timepoint)) %>% 
-  mutate(group=factor(group, levels=c("VEH_24T","VEH_24R","VEH_144R","DOX_24T","DOX_24R","DOX_144R")),Treatment=factor(Treatment,levels = c("VEH","DOX")))
+  mutate(group=factor(group, levels=c("VEH_24T","VEH_24R","VEH_144R","DOX_24T","DOX_24R","DOX_144R"), labels = c("VEH tx+0","VEH tx+24","VEH tx+144","DOX tx+0","DOX tx+24","DOX tx+144")),Treatment=factor(Treatment,levels = c("VEH","DOX")))
   
 ggplot(profile_long, aes(x = position,y = signal, group = Individual,
     color = Individual)) +
@@ -332,8 +332,12 @@ ggplot(profile_long, aes(x = position,y = signal, group = Individual,
 
 ### Figure S4 
 
+![](assets/Figure5A.png)
 IGV
 ```{r SF4 IGV K27ac}
+
+knitr::include_graphics("assets/Figure5A.png", error = FALSE)
+knitr::include_graphics("data/assets/Figure5G.png", error=FALSE)
 
 ```
 
@@ -344,12 +348,14 @@ peak counts
 
 Peak_n_FRIP <- H3K27ac_peaks %>% 
   left_join(sampleinfo, by =c("Sample"='Library ID')) %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
   left_join(peak_ct, by=c("Sample"="Sample")) %>% 
   mutate(sample_name=paste0(Individual,"_",Treatment,"_",Timepoint),
-         trt_time=paste0(Treatment,"_",Timepoint),
-         trt_time=factor(trt_time, levels = c("VEH_0R","VEH_24R","VEH_144R","DOX_0R","DOX_24R","DOX_144R")))
+         trt_time = paste0(Treatment,"_",Timepoint)) %>% #,
+         # trt_time=factor(trt_time, levels = c("VEH_0R","VEH_24R","VEH_144R","DOX_0R","DOX_24R","DOX_144R"))) %>% 
+   mutate(trt_time=factor(trt_time, levels= c("VEH_tx+0","VEH_tx+24","VEH_tx+144","DOX_tx+0","DOX_tx+24","DOX_tx+144")),
+          Treatment=factor(Treatment,levels = c("VEH","DOX")))
 
 ggplot(Peak_n_FRIP, aes(x=trt_time, y = Count))+
   geom_boxplot(aes(fill=Treatment, alpha=.8))+
@@ -363,12 +369,7 @@ ggplot(Peak_n_FRIP, aes(x=trt_time, y = Count))+
   coord_cartesian(ylim = c(0,3e5))
   
 
-# Peak_n_FRIP %>%
-# +     group_by(Histone_Mark, Treatment, Timepoint) %>%
-# +     summarise(
-# +         median_count = median(Count, na.rm = TRUE),
-# +         .groups = "drop"
-# +     )
+
 
 ```
 
@@ -496,7 +497,7 @@ H3K27ac_pr_anno <- H3K27ac_pr$x %>%
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
   mutate(tx=factor(tx, levels = c("VEH", "DOX")),
-         time=factor(time, levels =c("24T","24R","144R"))) %>%
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144"))) %>%
   mutate(txtime = paste0(tx, "_", time)) %>% 
   mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
   mutate(sex=factor(sex, levels=c("F","M")))
@@ -524,10 +525,22 @@ heatmap of log2cpm
 H3K27ac_merged_cor <- H3K27ac_merged_lcpm %>% 
   cor()
 
-annomat <- data.frame(sample=colnames(H3K27ac_merged_cor)) %>% 
-  separate_wider_delim(sample,delim="_",names=c("Ind","Treatment","Timepoint"),cols_remove = FALSE) %>% 
+# Rename the matrix dimnames so labels in the plot change
+new_names <- colnames(H3K27ac_merged_cor) %>%
+  str_replace("_24T$",  "_tx+0") %>%
+  str_replace("_24R$",  "_tx+24") %>%
+  str_replace("_144R$", "_tx+144")
+
+colnames(H3K27ac_merged_cor) <- new_names
+rownames(H3K27ac_merged_cor) <- new_names
+
+annomat <- data.frame(sample=new_names) %>% 
+  
+  separate_wider_delim(sample,delim="_",
+                       names=c("Ind","Treatment","Timepoint"),
+                       cols_remove = FALSE) %>% 
   mutate(Treatment=factor(Treatment, levels = c("VEH","DOX")),
-         Timepoint=factor(Timepoint, levels =c("24T","24R","144R")),
+         Timepoint=factor(Timepoint, levels =c("tx+0","tx+24","tx+144")),
          Ind=factor(Ind, levels=c("Ind1","Ind2","Ind3","Ind4","Ind5"))) %>% 
   column_to_rownames("sample")
 
@@ -572,33 +585,30 @@ H3K27ac_toptable_list <- bind_rows(H3K27ac_toplist, .id = "group")
 
 
 
-H3K27ac_0R <- volcanosig(H3K27ac_toplist$H3K27ac_24T, 0.05)+ ggtitle("DOX 0R")
-H3K27ac_24R <- volcanosig(H3K27ac_toplist$H3K27ac_24R, 0.05)+ ggtitle("DOX 24R")+ylab("")
-H3K27ac_144R <- volcanosig(H3K27ac_toplist$H3K27ac_144R, 0.05)+ ggtitle("DOX 144R")+ylab("")
+H3K27ac_0R <- volcanosig(H3K27ac_toplist$H3K27ac_24T, 0.05)+ ggtitle("DOX tx+0")
+H3K27ac_24R <- volcanosig(H3K27ac_toplist$H3K27ac_24R, 0.05)+ ggtitle("DOX tx+24")+ylab("")
+H3K27ac_144R <- volcanosig(H3K27ac_toplist$H3K27ac_144R, 0.05)+ ggtitle("DOX tx+144")+ylab("")
 cowplot::plot_grid(H3K27ac_0R, H3K27ac_24R, H3K27ac_144R, rel_widths =c(1,1,1))
 
 ```
 
 venn diagram
 ```{r SF9B}
-DOX_0R <- H3K27ac_toplist$H3K27ac_24T
-DOX_0R <- DOX_0R %>% dplyr::filter(adj.P.Val<0.05)
+DOX_tx0   <- H3K27ac_toplist$H3K27ac_24T  %>% dplyr::filter(adj.P.Val < 0.05)
+DOX_tx24  <- H3K27ac_toplist$H3K27ac_24R  %>% dplyr::filter(adj.P.Val < 0.05)
+DOX_tx144 <- H3K27ac_toplist$H3K27ac_144R %>% dplyr::filter(adj.P.Val < 0.05)
 
-DOX_24R <- H3K27ac_toplist$H3K27ac_24R
-DOX_24R <- DOX_24R %>% dplyr::filter(adj.P.Val<0.05)
+venn_sets <- list(
+  "DOX_tx+0"   = DOX_tx0$genes,
+  "DOX_tx+24"  = DOX_tx24$genes,
+  "DOX_tx+144" = DOX_tx144$genes
+)
 
-DOX_144R <- H3K27ac_toplist$H3K27ac_144R
-DOX_144R <- DOX_144R %>% dplyr::filter(adj.P.Val<0.05)
-
-ggVennDiagram(list("DOX_0R"=DOX_0R$genes,
-                   "DOX_24R"=DOX_24R$genes,
-                   "DOX_144R"=DOX_144R$genes),
-              label="count",
-              set_color = c("DOX_0R"=timepoint_cols["24T"],
-                            "DOX_24R"  =timepoint_cols["24R"],
-                            "DOX_144R" = timepoint_cols["144R"]))
-
-
+ggVennDiagram(
+  venn_sets,
+  label = "count",
+  set_color = unname(timepoint_cols[c("tx+0", "tx+24", "tx+144")])
+)
 
 ```
 
@@ -610,12 +620,12 @@ H3K27ac_toptable_list %>%
   mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
   mutate(
     sig_val = factor(sig_val, levels = c("not_sig", "sig")),
-    group = factor(group, levels = c("H3K27ac_24T","H3K27ac_24R","H3K27ac_144R"))) %>%
+    group = factor(group, levels = c("H3K27ac_24T","H3K27ac_24R","H3K27ac_144R"), labels=c("tx+0","tx+24","tx+144"))) %>%
   ggplot(aes(x = group, fill = sig_val)) +
   geom_bar(position = "fill") +
   theme_bw() +
   ggtitle("H3K27ac") +
-  ylab("Proportion") +
+  ylab("Percentage") +
   scale_y_continuous(labels = scales::percent)
 
 
@@ -666,6 +676,8 @@ examp_H3K27ac_3 <-
 ```{r}
 plot_example_lcpm <- function(examples, set){
   
+   time_labels <- c("tx+0", "tx+24", "tx+144")
+   
   df <- lcpm_dge_H3K27ac %>% 
     as.data.frame() %>% 
     dplyr::filter(row.names(lcpm_dge_H3K27ac) %in% examples) %>%
@@ -674,10 +686,11 @@ plot_example_lcpm <- function(examples, set){
     separate_wider_delim(., cols=sample, delim="_", names=c("ind","tx","time")) %>% 
   mutate(ind=factor(ind, levels=c("Ind1", "Ind2", "Ind3", "Ind4","Ind5")),
          tx=factor(tx,levels = c("VEH","DOX")),
-         time=factor(time, levels=c("24T","24R","144R"), labels=c("0R","24R","144R")),
-         group_graph= paste0(tx, "_", time),
-         group=paste0("H3K27ac_",time),
-      group_graph = factor(group_graph, levels = c(        "VEH_0R", "VEH_24R","VEH_144R", "DOX_0R","DOX_24R","DOX_144R")))
+         time = factor(time, levels = c("24T", "24R", "144R"), labels = time_labels),
+         group = paste0("H3K27ac_", time),
+         group_graph = factor(paste0(tx, "_", time),
+                              levels = paste0(rep(c("VEH", "DOX"), each = 3), "_",
+                                              time_labels)))
   
   geneplot <- ggplot(df, aes(x=group_graph, y=lcpm)) +
   geom_boxplot(aes(fill=tx))+
@@ -687,17 +700,16 @@ plot_example_lcpm <- function(examples, set){
   ggtitle(paste0(set," H3K27ac samples"))+
   scale_fill_brewer(palette="Set2")
 
-  
   plot(geneplot)
 }
 ```
 
 ```{r SF10C plots}
-plot_example_lcpm(examp_H3K27ac_1,"Set 1")
+plot_example_lcpm(examp_H3K27ac_1,"Constitutive")
 
-plot_example_lcpm(examp_H3K27ac_2,"Set 2")
+plot_example_lcpm(examp_H3K27ac_2,"Sustained response")
 
-plot_example_lcpm(examp_H3K27ac_3,"Set 3")
+plot_example_lcpm(examp_H3K27ac_3,"Transient response")
 ```
 
 
@@ -706,6 +718,12 @@ plot_example_lcpm(examp_H3K27ac_3,"Set 3")
 
 
 ```{r Fig11A}
+
+new_labels <- c(
+  "Set_1" = "Constitutive",
+  "Set_2" = "Sustained\nresponse",
+  "Set_3" = "Transient\nresponse"
+)
 
 categories <- c(
   "Distal Intergenic", "Downstream (<=300)", 
@@ -732,6 +750,7 @@ color_pal_std <- res$color_pal
 # bar plot
 plotAnnoBar(peakAnnoList_H3K27ac_std[c(4,1,2,3)]) +
   scale_fill_manual(values=color_pal_std) +
+  scale_x_discrete(labels = new_labels) +
   ggtitle("H3K27ac Feature Distribution")
 ```
 
@@ -751,6 +770,7 @@ H3K27ac_cre_counts <- readRDS("data/RDS_files/H3K27ac_cre_LVheart_counts.RDS")
 ggplot(H3K27ac_cre_counts, aes(x = cluster, y = percent, fill = cCRE_class)) +
   geom_col() +
   scale_y_continuous(labels = scales::percent) +
+  scale_x_discrete(labels = new_labels) +
   labs(
     y = "Proportion of ROIs",
     x = "Set",
@@ -780,10 +800,10 @@ other_frag_summary_file <- fastq_fragments %>%
 
 other_frag_summary_file %>% 
    pivot_longer(cols=c(all_fragments:unique_noM_dedup), names_to = "type", values_to = "frag_counts") %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
-  mutate(group=paste0(Timepoint,"_",Treatment)) %>% 
-  mutate(group=factor(group,levels = c("0R_VEH","24R_VEH","144R_VEH","0R_DOX", "24R_DOX", "144R_DOX"))) %>% 
+  mutate(group=paste0(Treatment,"_",Timepoint)) %>% 
+  mutate(group=factor(group,levels = c("VEH_tx+0","VEH_tx+24","VEH_tx+144","DOX_tx+0", "DOX_tx+24", "DOX_tx+144"))) %>% 
   ggplot(., aes(x=type, y=frag_counts))+
   geom_boxplot(aes(fill=Treatment))+
   geom_point(aes(col=Individual, size=2))+
@@ -804,7 +824,7 @@ other_frag_summary_file %>%
 
 ```{r SF13,fig.width=10,fig.height=10}
 annotated_combo_df %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
   mutate(sample_name=paste0(Individual,"_",Treatment,"_",Timepoint),
          trt_time=paste0(Treatment,"_",Timepoint),
@@ -828,6 +848,9 @@ geom_violin(bw = 5) +
 ### Figure S14
 
 ```{r SF14 IGV plots}
+knitr::include_graphics("assets/Suppfig14.png", error = FALSE)
+knitr::include_graphics("data/assets/Suppfig14.png", error=FALSE)
+
 
 ```
 
@@ -865,9 +888,13 @@ profile_long_H3K9me3 <- sample_rows_H3K9me3 %>%
   ungroup() %>% 
    mutate(
     sample_id = sub("_noM_final$", "", sample)) %>% 
-  left_join(sampleinfo, by=c("sample_id"="Library ID")) %>% 
-  mutate(group=paste0(Treatment,"_",Timepoint)) %>% 
-  mutate(group=factor(group, levels=c("VEH_24T","VEH_24R","VEH_144R","DOX_24T","DOX_24R","DOX_144R")),Treatment=factor(Treatment,levels = c("VEH","DOX")))
+  left_join(sampleinfo, by=c("sample_id"="Library ID")) %>%
+   mutate(Treatment = factor(Treatment, levels = c("VEH", "DOX")),
+          group     = paste0(Treatment, "_", Timepoint),
+          group     = factor(group, levels= c("VEH_24T", "VEH_24R",  "VEH_144R", "DOX_24T","DOX_24R","DOX_144R"),
+                             labels = c("VEH_tx+0", "VEH_tx+24", "VEH_tx+144",
+                                         "DOX_tx+0", "DOX_tx+24", "DOX_tx+144")))
+       
   
 ggplot(profile_long_H3K9me3, aes(x = position,y = signal, group = Individual,
     color = Individual)) +
@@ -910,9 +937,13 @@ profile_long_H3K27me3 <- profile_H3K27me3 %>%
          signal = as.numeric(signal),
          position = -5000 + (bin - 0.5) * 50,
          sample_id = str_remove(sample, "_noM_final$")) %>%
-  left_join(sampleinfo,  by = c("sample_id" = "Library ID")) %>%
-  mutate(group = factor(paste0(Treatment, "_", Timepoint),
-                        levels = c("VEH_24T", "VEH_24R", "VEH_144R","DOX_24T", "DOX_24R", "DOX_144R")))
+  left_join(sampleinfo, by=c("sample_id"="Library ID")) %>%
+   mutate(Treatment = factor(Treatment, levels = c("VEH", "DOX")),
+          group     = paste0(Treatment, "_", Timepoint),
+          group     = factor(group, levels= c("VEH_24T", "VEH_24R",  "VEH_144R", "DOX_24T","DOX_24R","DOX_144R"),
+                             labels = c("VEH_tx+0", "VEH_tx+24", "VEH_tx+144",
+                                         "DOX_tx+0", "DOX_tx+24", "DOX_tx+144")))
+       
   
 ggplot(
   profile_long_H3K27me3,
@@ -971,10 +1002,13 @@ profile_long_H3K36me3_gb <- profile_H3K36me3_gb %>%
                                    bin <= 140 ~ (bin - 40 - 0.5) * 50,
                                    TRUE ~ 5000 + (bin - 140 - 0.5) * 50),
          sample_id = str_extract(sample, "MCW_CT_ROA_[0-9]+")) %>%
-  left_join(sampleinfo,by = c("sample_id" = "Library ID")) %>%
-  mutate(group = factor(paste0(Treatment, "_", Timepoint),
-                        levels = c("VEH_24T", "VEH_24R", "VEH_144R","DOX_24T", "DOX_24R", "DOX_144R")))
-
+  left_join(sampleinfo, by=c("sample_id"="Library ID")) %>%
+   mutate(Treatment = factor(Treatment, levels = c("VEH", "DOX")),
+          group     = paste0(Treatment, "_", Timepoint),
+          group     = factor(group, levels= c("VEH_24T", "VEH_24R",  "VEH_144R", "DOX_24T","DOX_24R","DOX_144R"),
+                             labels = c("VEH_tx+0", "VEH_tx+24", "VEH_tx+144",
+                                         "DOX_tx+0", "DOX_tx+24", "DOX_tx+144")))
+       
 
 
 ggplot(profile_long_H3K36me3_gb,aes(x = plot_position,y = signal, group = Individual, color = Individual)) +
@@ -1006,12 +1040,12 @@ Peak_n_FRIP_other <- H3K27me3_peaks %>%
   bind_rows(H3K9me3_peaks) %>% 
   bind_rows(H3K36me3_peaks) %>% 
   left_join(sampleinfo, by =c("Sample"='Library ID')) %>% 
-  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("0R","24R","144R")),
+  mutate(Timepoint=factor(Timepoint, levels = c("24T","24R","144R"),labels = c("tx+0","tx+24","tx+144")),
          Treatment=factor(Treatment, levels = c("VEH","DOX"))) %>% 
   left_join(peak_ct, by=c("Sample"="Sample")) %>% 
   mutate(sample_name=paste0(Individual,"_",Treatment,"_",Timepoint),
          trt_time=paste0(Treatment,"_",Timepoint),
-         trt_time=factor(trt_time, levels = c("VEH_0R","VEH_24R","VEH_144R","DOX_0R","DOX_24R","DOX_144R")))
+         trt_time=factor(trt_time, levels = c("VEH_tx+0","VEH_tx+24","VEH_tx+144","DOX_tx+0","DOX_tx+24","DOX_tx+144")))
 
 
 ggplot(Peak_n_FRIP_other, aes(x=trt_time, y = Count))+
@@ -1209,7 +1243,10 @@ lcpm_dge_H3K9me3 <- cpm(dge_H3K9me3, log = TRUE)
 
 pca_H3K27me3 <- calc_pca(t(H3K27me3_merged_lcpm))
 
-pca_H3K27me3_df <- data.frame(pca_H3K27me3$x , H3K27me3_annomat)
+pca_H3K27me3_df <- data.frame(pca_H3K27me3$x , H3K27me3_annomat) %>% 
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144")))
+
 pca_plot(
   pca_H3K27me3,
   pca_H3K27me3_df,
@@ -1226,7 +1263,9 @@ pca_plot(
 
 pca_H3K36me3 <- calc_pca(t(H3K36me3_merged_lcpm))
 
-pca_H3K36me3_df <- data.frame(pca_H3K36me3$x , H3K36me3_annomat)
+pca_H3K36me3_df <- data.frame(pca_H3K36me3$x , H3K36me3_annomat) %>% 
+  mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144")))
 pca_plot(
   pca_H3K36me3,
   pca_H3K36me3_df,
@@ -1243,7 +1282,9 @@ pca_plot(
 
 pca_H3K9me3 <- calc_pca(t(H3K9me3_merged_lcpm))
 
-pca_H3K9me3_df <- data.frame(pca_H3K9me3$x , H3K9me3_annomat)
+pca_H3K9me3_df <- data.frame(pca_H3K9me3$x , H3K9me3_annomat) %>% 
+   mutate(tx=factor(tx, levels = c("VEH", "DOX")),
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144")))
 pca_plot(
   pca_H3K9me3,
   pca_H3K9me3_df,
@@ -1257,7 +1298,7 @@ pca_plot(
 ```
 
 
-### Current Fig 19
+### Figure S19
 
 ```{r SF19 H3K27me3 var}
 
@@ -1267,7 +1308,7 @@ H3K27me3_pr_anno <- pca_H3K27me3$x %>%
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
   mutate(tx=factor(tx, levels = c("VEH", "DOX")),
-         time=factor(time, levels =c("24T","24R","144R"))) %>%
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144"))) %>%
   mutate(txtime = paste0(tx, "_", time)) %>% 
   mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
   mutate(sex=factor(sex, levels=c("F","M")))
@@ -1296,7 +1337,7 @@ H3K36me3_pr_anno <- pca_H3K36me3$x %>%
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
   mutate(tx=factor(tx, levels = c("VEH", "DOX")),
-         time=factor(time, levels =c("24T","24R","144R"))) %>%
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144"))) %>%
   mutate(txtime = paste0(tx, "_", time)) %>% 
   mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
   mutate(sex=factor(sex, levels=c("F","M")))
@@ -1324,11 +1365,10 @@ H3K9me3_pr_anno <- pca_H3K9me3$x %>%
   rownames_to_column("sample") %>% 
   separate(sample, into = c("ind","tx","time")) %>%
   mutate(tx=factor(tx, levels = c("VEH", "DOX")),
-         time=factor(time, levels =c("24T","24R","144R"))) %>%
+         time=factor(time, levels =c("24T","24R","144R"), labels=c("tx+0","tx+24","tx+144"))) %>%
   mutate(txtime = paste0(tx, "_", time)) %>% 
   mutate(sex=if_else(ind %in% c("Ind1","Ind2"),"F","M"))%>% 
   mutate(sex=factor(sex, levels=c("F","M")))
-
 
 facs <- c("ind", "tx", "time", "sex")
 names(facs) <- c("Individual", "Treatment", "Time","Sex")
@@ -1343,7 +1383,7 @@ plots_H3K9me3 <- lapply(names(facs), function(f_label) {
   grid.arrange(f_v_pc1, f_v_pc2, ncol = 2, top = paste0(f_label," H3K9me3"))
 })
 ```
-### Current Fig 20
+### Figure S20
 
 ```{r SF20A}
 H3K27me3_toplist <- readRDS("data/DER_data/H3K27me3_toplist.RDS")
@@ -1359,7 +1399,8 @@ prop_27m3 <- H3K27me3_toptable_list %>%
   mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
   mutate(
     sig_val = factor(sig_val, levels = c("not_sig", "sig")),
-    group = factor(group, levels = c("H3K27me3_24T","H3K27me3_24R","H3K27me3_144R"))) %>%
+    group = factor(group, levels = c("H3K27me3_24T","H3K27me3_24R","H3K27me3_144R"),
+                   labels=c("tx+0","tx+24","tx+144"))) %>%
   ggplot(aes(x = group, fill = sig_val)) +
   geom_bar(position = "fill") +
   theme_bw() +
@@ -1372,7 +1413,8 @@ prop_36m3 <- H3K36me3_toptable_list %>%
   mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
   mutate(
     sig_val = factor(sig_val, levels = c("not_sig", "sig")),
-    group = factor(group, levels = c("H3K36me3_24T","H3K36me3_24R","H3K36me3_144R"))) %>%
+    group = factor(group, levels = c("H3K36me3_24T","H3K36me3_24R","H3K36me3_144R"),
+                   labels=c("tx+0","tx+24","tx+144"))) %>%
   ggplot(aes(x = group, fill = sig_val)) +
   geom_bar(position = "fill") +
   theme_bw() +
@@ -1385,7 +1427,8 @@ prop_9m3 <- H3K9me3_toptable_list %>%
   mutate(sig_val=if_else(adj.P.Val<0.05,"sig","not_sig")) %>% 
   mutate(
     sig_val = factor(sig_val, levels = c("not_sig", "sig")),
-    group = factor(group, levels = c("H3K9me3_24T","H3K9me3_24R","H3K9me3_144R"))) %>%
+    group = factor(group, levels = c("H3K9me3_24T","H3K9me3_24R","H3K9me3_144R"),
+                   labels=c("tx+0","tx+24","tx+144"))) %>%
   ggplot(aes(x = group, fill = sig_val)) +
   geom_bar(position = "fill") +
   theme_bw() +
@@ -1422,7 +1465,7 @@ cowplot::plot_grid(H3K9me3_0R, H3K9me3_24R, H3K9me3_144R, rel_widths =c(1,1,1))
 
 ```
 
-### Current Fig 21  
+### Figure S21  
 
 ```{r SF21A}
 aic_bic_table_TACC <-read_delim("C:/Users/renee/Other_projects_data/DXR_data/TACC_models/model_selection_summary.tsv", 
@@ -1517,7 +1560,12 @@ full_states_data_long %>%
   mutate(
     FE_min = min(Fold_enrichment, na.rm = TRUE),
     FE_max = max(Fold_enrichment, na.rm = TRUE),
-    chromhmm_scaled = (Fold_enrichment - FE_min) / (FE_max - FE_min)
+    chromhmm_scaled = (Fold_enrichment - FE_min) / (FE_max - FE_min),
+    group = factor(group,
+               levels = c("VEH_24T", "VEH_24R", "VEH_144R",
+                          "DOX_24T", "DOX_24R", "DOX_144R"),
+               labels = c("VEH_tx+0", "VEH_tx+24", "VEH_tx+144",
+                          "DOX_tx+0", "DOX_tx+24", "DOX_tx+144"))
   ) %>%
  
   ggplot(.,aes(x=Identity_label,y=Name, fill=chromhmm_scaled))+
