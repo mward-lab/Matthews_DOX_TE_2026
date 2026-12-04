@@ -138,6 +138,7 @@ prop_var_percent <- function(pca_result){
 ### Figure 1A:
 
 ```{r}
+knitr::include_graphics("assets/Figure1A.png", error = FALSE)
 knitr::include_graphics("data/assets/Figure1A.png", error=FALSE)
 knitr::include_graphics("docs/assets/Figure_1A.png",error = FALSE)
 ```
@@ -226,7 +227,7 @@ all_H3K27ac_regions %>%
 ### Figure 1E 1F 1G:
 ```{r}
 
-
+knitr::include_graphics("assets/Figure1EFG.png", error=FALSE)
 knitr::include_graphics("data/assets/Figure1EFG.png", error=FALSE)
 knitr::include_graphics("docs/assets/Figure1EFG.png",error = FALSE)
 
