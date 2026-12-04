@@ -69,6 +69,7 @@ lint_anno <- readRDS("data/RDS_files/LTR10E_intermediate_dataframe.RDS")
   
 ### Figure 5A:
 ```{r}
+knitr::include_graphics("assets/Figure5A.png", error=FALSE)
 knitr::include_graphics("data/assets/Figure5A.png", error=FALSE)
 knitr::include_graphics("docs/assets/Figure5A.png",error = FALSE)
 ```
@@ -360,6 +361,7 @@ plot_trajectory_flow(lfilt_traj,"Transient LTR10E")
 ### Figure 5G:
 
 ```{r fig5g}
+knitr::include_graphics("assets/Figure5G.png", error=FALSE)
 knitr::include_graphics("data/assets/Figure5G.png", error=FALSE)
 knitr::include_graphics("docs/assets/Figure5G.png",error = FALSE)
 ```
