@@ -114,7 +114,7 @@ ggplot(H3K27ac_repeat_results, aes(x = (odds_ratio), y = -log10(FDR),label = rep
   facet_wrap(~comparison)
 
 ```
-Complete code used in analysis will be found on [this webpage.](https://reneeisnowhere.github.io/DXR_continue/H3K27_TE_overlap_extend.html#calculating_all_subfamilies)
+Complete code used in analysis will be found on [this webpage.](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27_TE_overlap_extend.html#calculating_all_subfamilies)
 
 
 ```{r, eval=FALSE}

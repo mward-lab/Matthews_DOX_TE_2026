@@ -75,7 +75,7 @@ knitr::include_graphics("docs/assets/Figure5A.png",error = FALSE)
 ```
 
 
-Complete code used in analysis will be found on [this webpage.](https://reneeisnowhere.github.io/DXR_continue/chromHMM.html)
+Complete code used in analysis will be found on [this webpage.](https://mward-lab.github.io/Matthews_DOX_TE_2026/chromHMM.html)
 
 
 
