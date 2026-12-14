@@ -21,27 +21,27 @@ E. Renee Matthews^1^, Raodatullah O. Abodunrin^1^, Emma. M. Pfortmiller^2^, Omar
 
 
 ### Figure 1
-[DNA damage induces chromatin changes.](https://reneeisnowhere.github.io/DXR_continue/Main_fig1.html)
+[DNA damage induces chromatin changes.](https://mward-lab.github.io/Matthews_DOX_TE_2026/Main_fig1.html)
 
 ### Figure 2
-[MER61E and LTR10E ERV1 elements are enriched in Transient response regions.](https://reneeisnowhere.github.io/DXR_continue/Main_fig2.html)
+[MER61E and LTR10E ERV1 elements are enriched in Transient response regions.](https://mward-lab.github.io/Matthews_DOX_TE_2026/Main_fig2.html)
 
 ### Figure 3
-[Transiently responsive MER61E and LTR10E elements associate with increased chromatin accessibility.](https://reneeisnowhere.github.io/DXR_continue/Main_fig3.html) 
+[Transiently responsive MER61E and LTR10E elements associate with increased chromatin accessibility.](https://mward-lab.github.io/Matthews_DOX_TE_2026/Main_fig3.html) 
 
 ### Figure 4
-[Transiently-responsive MER61E and LTR10E elements are enriched for p53 motifs.](https://reneeisnowhere.github.io/DXR_continue/Main_fig4.html) 
+[Transiently-responsive MER61E and LTR10E elements are enriched for p53 motifs.](https://mward-lab.github.io/Matthews_DOX_TE_2026/Main_fig4.html) 
 
 ### Figure 5
 
-[MER61E and LTR10E are de-repressed in response to DNA damage.](https://reneeisnowhere.github.io/DXR_continue/Main_fig5.html)
+[MER61E and LTR10E are de-repressed in response to DNA damage.](https://mward-lab.github.io/Matthews_DOX_TE_2026/Main_fig5.html)
 
 
 
 #### Supplementary Figures
 
 
-[Supplementary Figures 1-21](https://reneeisnowhere.github.io/DXR_continue/supp_fig1-14.html)
+[Supplementary Figures 1-21](https://mward-lab.github.io/Matthews_DOX_TE_2026/supp_fig1-14.html)
 
 
 
@@ -54,31 +54,31 @@ E. Renee Matthews^1^, Raodatullah O. Abodunrin^1^, Emma. M. Pfortmiller^2^, Omar
 
 ### QC and peak analysis
 
-[Cut and Tag QC](https://reneeisnowhere.github.io/DXR_continue/multiQC_cut_tag.html)
+[Cut and Tag QC](https://mward-lab.github.io/Matthews_DOX_TE_2026/multiQC_cut_tag.html)
 
-[Peak Cutoffs](https://reneeisnowhere.github.io/DXR_continue/peak_cutoff.html)
+[Peak Cutoffs](https://mward-lab.github.io/Matthews_DOX_TE_2026/peak_cutoff.html)
 
-[Peak Variants Analysis](https://reneeisnowhere.github.io/DXR_continue/peak_analysis.html)
+[Peak Variants Analysis](https://mward-lab.github.io/Matthews_DOX_TE_2026/peak_analysis.html)
 
-[Peak Width](https://reneeisnowhere.github.io/DXR_continue/peak_width.html)
+[Peak Width](https://mward-lab.github.io/Matthews_DOX_TE_2026/peak_width.html)
 
 ### Region selection and Differential analysis
 
-[Pairwise differential analysis and PCA](https://reneeisnowhere.github.io/DXR_continue/final_analysis.html)
+[Pairwise differential analysis and PCA](https://mward-lab.github.io/Matthews_DOX_TE_2026/final_analysis.html)
 
-[Pairwise differential analysis and PCA: removing outliers](https://reneeisnowhere.github.io/DXR_continue/Outlier_removal.html)  
+[Pairwise differential analysis and PCA: removing outliers](https://mward-lab.github.io/Matthews_DOX_TE_2026/Outlier_removal.html)  
 only H3K9me3 and H3K36me3
 
-[Examining DERs by histone](https://reneeisnowhere.github.io/DXR_continue/DER_analysis.html)
+[Examining DERs by histone](https://mward-lab.github.io/Matthews_DOX_TE_2026/DER_analysis.html)
 
-[Cormotif analysis with all samples](https://reneeisnowhere.github.io/DXR_continue/Cormotif_analysis.html)  
+[Cormotif analysis with all samples](https://mward-lab.github.io/Matthews_DOX_TE_2026/Cormotif_analysis.html)  
 
-[Cormotif analysis with removal of outliers](https://reneeisnowhere.github.io/DXR_continue/Cormotif_outlier_removal.html)  
+[Cormotif analysis with removal of outliers](https://mward-lab.github.io/Matthews_DOX_TE_2026/Cormotif_outlier_removal.html)  
 only H3K9me3 and H3K36me3 were changed  
 Also contains principal component contributions to variance in PCA for all histones
 
 
-[Examining Cormotif results](https://reneeisnowhere.github.io/DXR_continue/Motif_cluster_analysis.html)  
+[Examining Cormotif results](https://mward-lab.github.io/Matthews_DOX_TE_2026/Motif_cluster_analysis.html)  
 Looking at finalized assigned cluster sets and characteristics
 
 
@@ -86,105 +86,105 @@ Looking at finalized assigned cluster sets and characteristics
 
 ### Analyzing ROIs and summits  
 
-[Collecting all summits](https://reneeisnowhere.github.io/DXR_continue/summit_files_processing.html)
+[Collecting all summits](https://mward-lab.github.io/Matthews_DOX_TE_2026/summit_files_processing.html)
 
-[Investigating summits H3K27ac](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_summit_processing.html) 
+[Investigating summits H3K27ac](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_summit_processing.html) 
 Uses double reduction method to cluster summits across treatment-time, then across all summits.
 
-[Investigating summits H3K9me3](https://reneeisnowhere.github.io/DXR_continue/H3K9me3_summit_processing.html) 
+[Investigating summits H3K9me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K9me3_summit_processing.html) 
 Uses double reduction method to cluster summits across treatment-time, then across all summits.
 
-[Investigating summits H3K36me3](https://reneeisnowhere.github.io/DXR_continue/H3K36me3_summit_processing.html) 
+[Investigating summits H3K36me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K36me3_summit_processing.html) 
 Uses double reduction method to cluster summits across treatment-time, then across all summits.
 
-[Investigating summits H3K27me3](https://reneeisnowhere.github.io/DXR_continue/H3K27me3_summit_processing.html) 
+[Investigating summits H3K27me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27me3_summit_processing.html) 
 Uses double reduction method to cluster summits across treatment-time, then across all summits.
 
 ### Investigating Transposable Elements
 
-[Starting with repeatmasker overlaps](https://reneeisnowhere.github.io/DXR_continue/repeatmasker_data.html)  
+[Starting with repeatmasker overlaps](https://mward-lab.github.io/Matthews_DOX_TE_2026/repeatmasker_data.html)  
 Contains Overlapping TE elements and full ROI, including information about TE overlapping by at least 1 bp, and then by at least 50% of TE in ROI.
 
-[TE overlaps of ROI summits-H3K27ac](https://reneeisnowhere.github.io/DXR_continue/H3K27_TE_overlap.html)
+[TE overlaps of ROI summits-H3K27ac](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27_TE_overlap.html)
 
-[Looking at TE families centered on TEs across histones](https://reneeisnowhere.github.io/DXR_continue/dual_histone_TE_investigation.html)  
+[Looking at TE families centered on TEs across histones](https://mward-lab.github.io/Matthews_DOX_TE_2026/dual_histone_TE_investigation.html)  
 
-[Looking at TE families centered on H3K27ac ROIs histones](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_TE_investigation.html) 
+[Looking at TE families centered on H3K27ac ROIs histones](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_TE_investigation.html) 
 
-[TE overlaps of ROI summits-H3K27ac extended regions](https://reneeisnowhere.github.io/DXR_continue/H3K27_TE_overlap_extend.html)
+[TE overlaps of ROI summits-H3K27ac extended regions](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27_TE_overlap_extend.html)
 
-[TE overlaps of ROI summits-H3K27ac using alternate calls of summits](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_summit_topqonly.html)
+[TE overlaps of ROI summits-H3K27ac using alternate calls of summits](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_summit_topqonly.html)
 
-[TE overlaps of ROI summits-H3K9me3](https://reneeisnowhere.github.io/DXR_continue/H3K9me3_TE_overlap.html) 
+[TE overlaps of ROI summits-H3K9me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K9me3_TE_overlap.html) 
 
-[TE overlaps of ROI summits-H3K9me3 extended regions](https://reneeisnowhere.github.io/DXR_continue/H3K9me3_TE_overlap_extend.html)
-
-
-[TE overlaps of ROI summits-H3K36me3](https://reneeisnowhere.github.io/DXR_continue/H3K36me3_TE_overlap.html)  
+[TE overlaps of ROI summits-H3K9me3 extended regions](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K9me3_TE_overlap_extend.html)
 
 
-[TE overlaps of ROI summits-H3K27me3](https://reneeisnowhere.github.io/DXR_continue/H3K27me3_TE_overlap.html)  
+[TE overlaps of ROI summits-H3K36me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K36me3_TE_overlap.html)  
 
 
-[Looking at TE families centered on H3K9me3 ROIs histones](https://reneeisnowhere.github.io/DXR_continue/H3K9me3_TE_investigation.html) 
+[TE overlaps of ROI summits-H3K27me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27me3_TE_overlap.html)  
+
+
+[Looking at TE families centered on H3K9me3 ROIs histones](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K9me3_TE_investigation.html) 
 
 ### Transcription factor motif enrichment data
 
-[H3K27ac TF motif enrichment](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_TF_motifs.html)
+[H3K27ac TF motif enrichment](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_TF_motifs.html)
 
-[H3K9me3 TF motif enrichment](https://reneeisnowhere.github.io/DXR_continue/H3K9me3_TF_motifs.html)
+[H3K9me3 TF motif enrichment](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K9me3_TF_motifs.html)
 
-[H3K27me3 TF motif enrichment](https://reneeisnowhere.github.io/DXR_continue/H3K27me3_TF_motifs.html)
+[H3K27me3 TF motif enrichment](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27me3_TF_motifs.html)
 
-[H3K36me3 TF motif enrichment](https://reneeisnowhere.github.io/DXR_continue/H3K36me3_TF_motifs.html)  
+[H3K36me3 TF motif enrichment](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K36me3_TF_motifs.html)  
 
 
 ### A little page of cCRE for H3K27ac
 
-[some enrichment and proportion plots for cCREs and H3K27ac summits](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_cisRE.html)
+[some enrichment and proportion plots for cCREs and H3K27ac summits](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_cisRE.html)
 
 ### Examining RNA data with my data
 
-[RNA integration](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_RNA_integration.html)
+[RNA integration](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_RNA_integration.html)
 
 
 
 ### Examining ChromHMM states and ROIs
-[ChromHMM states and other plots](https://reneeisnowhere.github.io/DXR_continue/chromHMM.html)
+[ChromHMM states and other plots](https://mward-lab.github.io/Matthews_DOX_TE_2026/chromHMM.html)
 
-[ChromHMM states and newer plots plots](https://reneeisnowhere.github.io/DXR_continue/chromHMM_2.html)
+[ChromHMM states and newer plots plots](https://mward-lab.github.io/Matthews_DOX_TE_2026/chromHMM_2.html)
 
 
 ### ATAC integration
-[First integration of ATAC data with H3K27ac](https://reneeisnowhere.github.io/DXR_continue/ATAC_integration_data1.html)
+[First integration of ATAC data with H3K27ac](https://mward-lab.github.io/Matthews_DOX_TE_2026/ATAC_integration_data1.html)
 
-[First integration of ATAC data with H3K9me3](https://reneeisnowhere.github.io/DXR_continue/ATAC_integration_data2.html)
+[First integration of ATAC data with H3K9me3](https://mward-lab.github.io/Matthews_DOX_TE_2026/ATAC_integration_data2.html)
 
 ### Histone signal across TEs
 
-[Plotting of types of TEs, specifically LTRs](https://reneeisnowhere.github.io/DXR_continue/computeMatrixplots.html)
+[Plotting of types of TEs, specifically LTRs](https://mward-lab.github.io/Matthews_DOX_TE_2026/computeMatrixplots.html)
 
-[Plotting subfamily MER61*](https://reneeisnowhere.github.io/DXR_continue/H3K27ac_TEtype.html)
+[Plotting subfamily MER61*](https://mward-lab.github.io/Matthews_DOX_TE_2026/H3K27ac_TEtype.html)
 
-[Looking at p53 halfsites](https://reneeisnowhere.github.io/DXR_continue/memesuite_TE_enrichment.html)
+[Looking at p53 halfsites](https://mward-lab.github.io/Matthews_DOX_TE_2026/memesuite_TE_enrichment.html)
 
-[Other p53 interrogation](https://reneeisnowhere.github.io/DXR_continue/TP53_motif_interrogation.html)
+[Other p53 interrogation](https://mward-lab.github.io/Matthews_DOX_TE_2026/TP53_motif_interrogation.html)
 
 ### Go analysis
 
-[GO/KEGG analysis of Enriched TF motifs by set](https://reneeisnowhere.github.io/DXR_continue/Goanalysis_TFs.html)
+[GO/KEGG analysis of Enriched TF motifs by set](https://mward-lab.github.io/Matthews_DOX_TE_2026/Goanalysis_TFs.html)
 
 ### Protein enrichment for Omar and Sayan's paper:
 
-[Protein module enrichment](https://reneeisnowhere.github.io/DXR_continue/protein_checks.html)
+[Protein module enrichment](https://mward-lab.github.io/Matthews_DOX_TE_2026/protein_checks.html)
 
-[A little more with MER61E gathering all the data](https://reneeisnowhere.github.io/DXR_continue/MER61E_build.html)
+[A little more with MER61E gathering all the data](https://mward-lab.github.io/Matthews_DOX_TE_2026/MER61E_build.html)
 
-[A little more with LTR10E gathering all the data](https://reneeisnowhere.github.io/DXR_continue/LTR10E_build.html)
+[A little more with LTR10E gathering all the data](https://mward-lab.github.io/Matthews_DOX_TE_2026/LTR10E_build.html)
 
 
-[Additional analysis](https://reneeisnowhere.github.io/DXR_continue/MER61E_build_2.html)
+[Additional analysis](https://mward-lab.github.io/Matthews_DOX_TE_2026/MER61E_build_2.html)
 
-[Additional analysis 2](https://reneeisnowhere.github.io/DXR_continue/MER61E_build_3.html)
+[Additional analysis 2](https://mward-lab.github.io/Matthews_DOX_TE_2026/MER61E_build_3.html)
 
-[Additional analysis 3](https://reneeisnowhere.github.io/DXR_continue/MER61E_build_4.html)
+[Additional analysis 3](https://mward-lab.github.io/Matthews_DOX_TE_2026/MER61E_build_4.html)
